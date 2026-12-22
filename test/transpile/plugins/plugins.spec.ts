@@ -1,7 +1,7 @@
 import * as path from "path";
 import * as util from "../../util";
 import { Plugin } from "../../../src/transpilation/plugins";
-import * as ts from "typescript";
+import * as ts from "../../../src/typescript";
 
 test("printer", () => {
     util.testModule``

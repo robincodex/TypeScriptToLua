@@ -1,10 +1,11 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { createNaN } from "../utils/lua-ast";
 import { importLuaLibFeature, LuaLibFeature } from "../utils/lualib";
 import { getIdentifierSymbolId } from "../utils/symbols";
-import { isStandardLibraryType, isStringType, isArrayType, isFunctionType } from "../utils/typescript";
+import { isStandardLibraryType, isStringType, isArrayType, isFunctionType, isNumberType } from "../utils/typescript";
+import { asTypeArray } from "../utils/typescript/types";
 import { getCalledExpression } from "../visitors/call";
 import { transformArrayConstructorCall, transformArrayProperty, transformArrayPrototypeCall } from "./array";
 import { transformConsoleCall } from "./console";
@@ -17,7 +18,6 @@ import { transformPromiseConstructorCall } from "./promise";
 import { transformStringConstructorMethodCall, transformStringProperty, transformStringPrototypeCall } from "./string";
 import { transformSymbolConstructorCall } from "./symbol";
 import { unsupportedBuiltinOptionalCall } from "../utils/diagnostics";
-import { LuaTarget } from "../../CompilerOptions";
 import { transformMapConstructorCall } from "./map";
 
 export function transformBuiltinPropertyAccessExpression(
@@ -45,7 +45,18 @@ export function transformBuiltinPropertyAccessExpression(
         return transformArrayProperty(context, node);
     }
 
+    if (isNumberType(context, ownerType)) {
+        if (node.name.text === "toString" || node.name.text === "toFixed") {
+            return undefined;
+        }
+    }
+
     if (isFunctionType(ownerType)) {
+        return transformFunctionProperty(context, node);
+    }
+    // TypeScript 7 can represent the global `Function` type without a call
+    // signature. Keep the Lua function helpers available for that type.
+    if (node.name.text === "length" && ownerType.symbol?.name === "Function") {
         return transformFunctionProperty(context, node);
     }
 }
@@ -54,7 +65,7 @@ export function transformBuiltinCallExpression(
     context: TransformationContext,
     node: ts.CallExpression
 ): lua.Expression | undefined {
-    const expressionType = context.checker.getTypeAtLocation(node.expression);
+    const expressionType = context.checker.getTypeAtLocation(ts.getOriginalNode(node.expression));
     if (ts.isIdentifier(node.expression) && isStandardLibraryType(context, expressionType, undefined)) {
         checkForLuaLibType(context, expressionType);
         const result = tryTransformBuiltinGlobalCall(context, node, expressionType);
@@ -128,7 +139,88 @@ function tryTransformBuiltinPropertyCall(
     node: ts.CallExpression,
     calledMethod: ts.PropertyAccessExpression
 ) {
-    const functionType = context.checker.getTypeAtLocation(node.expression);
+    if (["apply", "bind", "call"].includes(calledMethod.name.text)) {
+        return transformFunctionPrototypeCall(context, node, calledMethod);
+    }
+    const functionType = context.checker.getTypeAtLocation(calledMethod.expression);
+    const nonNullableFunctionType = context.checker.getNonNullableType(functionType);
+    const stringMethods = new Set([
+        "replace",
+        "replaceAll",
+        "concat",
+        "indexOf",
+        "substr",
+        "substring",
+        "slice",
+        "toLowerCase",
+        "toUpperCase",
+        "trim",
+        "trimEnd",
+        "trimRight",
+        "trimStart",
+        "trimLeft",
+        "split",
+        "charAt",
+        "charCodeAt",
+        "startsWith",
+        "endsWith",
+        "includes",
+        "repeat",
+        "padStart",
+        "padEnd",
+    ]);
+    if (isStringType(context, nonNullableFunctionType) && stringMethods.has(calledMethod.name.text)) {
+        return transformStringPrototypeCall(context, node, calledMethod);
+    }
+    const arrayMethods = new Set([
+        "at",
+        "concat",
+        "entries",
+        "every",
+        "fill",
+        "filter",
+        "flat",
+        "flatMap",
+        "find",
+        "findIndex",
+        "forEach",
+        "includes",
+        "indexOf",
+        "join",
+        "lastIndexOf",
+        "map",
+        "pop",
+        "push",
+        "reduce",
+        "reduceRight",
+        "reverse",
+        "shift",
+        "slice",
+        "some",
+        "sort",
+        "splice",
+        "unshift",
+        "toReversed",
+        "toSorted",
+        "toSpliced",
+        "with",
+    ]);
+    if (isArrayType(context, nonNullableFunctionType) && arrayMethods.has(calledMethod.name.text)) {
+        return transformArrayPrototypeCall(context, node, calledMethod);
+    }
+    const numberMethods = new Set(["toString", "toFixed"]);
+    if (isNumberType(context, nonNullableFunctionType) && numberMethods.has(calledMethod.name.text)) {
+        return transformNumberPrototypeCall(context, node, calledMethod);
+    }
+    if (isFunctionType(nonNullableFunctionType)) {
+        return transformFunctionPrototypeCall(context, node, calledMethod);
+    }
+    const isSynthesizedCall = ts.getOriginalNode(node.expression) !== node.expression;
+    if (isSynthesizedCall) {
+        if (isArrayType(context, nonNullableFunctionType)) {
+            return transformArrayPrototypeCall(context, node, calledMethod);
+        }
+    }
     const callSymbol = tryGetStandardLibrarySymbolOfType(context, functionType);
     if (!callSymbol) return;
     const ownerSymbol = callSymbol.parent;
@@ -159,15 +251,7 @@ export function transformBuiltinIdentifierExpression(
             return createNaN(node);
 
         case "Infinity":
-            if (context.luaTarget === LuaTarget.Lua50) {
-                const one = lua.createNumericLiteral(1);
-                const zero = lua.createNumericLiteral(0);
-                return lua.createBinaryExpression(one, zero, lua.SyntaxKind.DivisionOperator);
-            } else {
-                const math = lua.createIdentifier("math");
-                const huge = lua.createStringLiteral("huge");
-                return lua.createTableIndexExpression(math, huge, node);
-            }
+            return lua.createTableIndexExpression(lua.createIdentifier("math"), lua.createStringLiteral("huge"), node);
         case "globalThis":
             return lua.createIdentifier("_G", node, getIdentifierSymbolId(context, node, symbol), "globalThis");
     }
@@ -225,8 +309,8 @@ export function tryGetStandardLibrarySymbolOfType(
     context: TransformationContext,
     type: ts.Type
 ): ts.Symbol | undefined {
-    if (type.isUnionOrIntersection()) {
-        for (const subType of type.types) {
+    if ((type.flags & ts.TypeFlags.UnionOrIntersection) !== 0) {
+        for (const subType of asTypeArray(type.types)) {
             const symbol = tryGetStandardLibrarySymbolOfType(context, subType);
             if (symbol) return symbol;
         }

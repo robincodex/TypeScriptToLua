@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { transformBinaryOperation } from ".";
 import * as lua from "../../../LuaAST";
 import { assertNever, cast } from "../../../utils";

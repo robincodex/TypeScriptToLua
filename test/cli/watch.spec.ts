@@ -1,4 +1,4 @@
-import * as fs from "fs-extra";
+import fs from "fs-extra";
 import * as path from "path";
 import { forkCli } from "./run";
 
@@ -60,5 +60,5 @@ test("should watch project", async () => {
 test("should watch config file", async () => {
     const configFilePath = path.join(__dirname, "./watch/tsconfig.json");
     forkWatchProcess(["--project", configFilePath]);
-    await compileChangeAndCompare(configFilePath, '{ "tstl": { "luaTarget": "5.3" } }');
+    await compileChangeAndCompare(configFilePath, '{ "tstl": { "luaTarget": "JIT" } }');
 });

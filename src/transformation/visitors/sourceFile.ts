@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { assert } from "../../utils";
 import { FunctionVisitor } from "../context";
@@ -6,6 +6,7 @@ import { createExportsIdentifier } from "../utils/lua-ast";
 import { transformInPrecedingStatementScope } from "../utils/preceding-statements";
 import { performHoisting, ScopeType } from "../utils/scope";
 import { hasExportEquals } from "../utils/typescript";
+import { transformUsingStatementList } from "./using";
 
 export const transformSourceFileNode: FunctionVisitor<ts.SourceFile> = (node, context) => {
     let statements: lua.Statement[] = [];
@@ -28,7 +29,9 @@ export const transformSourceFileNode: FunctionVisitor<ts.SourceFile> = (node, co
     } else {
         context.pushScope(ScopeType.File, node);
 
-        statements = performHoisting(context, context.transformStatements(node.statements));
+        statements =
+            transformUsingStatementList(context, node.statements, false) ??
+            performHoisting(context, context.transformStatements(node.statements));
         context.popScope();
 
         if (context.isModule) {

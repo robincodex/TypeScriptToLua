@@ -1,5 +1,5 @@
 import * as path from "path";
-import * as ts from "typescript";
+import * as ts from "../../../src/typescript";
 import { couldNotResolveRequire, emitPathCollision } from "../../../src/transpilation/diagnostics";
 import * as util from "../../util";
 

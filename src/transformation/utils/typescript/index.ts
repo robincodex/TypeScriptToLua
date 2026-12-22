@@ -1,5 +1,6 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { TransformationContext } from "../../context";
+import { asTypeArray } from "./types";
 
 export * from "./nodes";
 export * from "./types";
@@ -40,14 +41,16 @@ export function expressionResultIsUsed(node: ts.Expression): boolean {
 
 export function getFirstDeclarationInFile(symbol: ts.Symbol, sourceFile: ts.SourceFile): ts.Declaration | undefined {
     const originalSourceFile = ts.getParseTreeNode(sourceFile) ?? sourceFile;
-    const declarations = (symbol.getDeclarations() ?? []).filter(d => d.getSourceFile() === originalSourceFile);
+    const declarations = (symbol.getDeclarations() ?? []).filter(d =>
+        typeof d.getSourceFile === "function" ? d.getSourceFile() === originalSourceFile : true
+    );
 
     return declarations.length > 0 ? declarations.reduce((p, c) => (p.pos < c.pos ? p : c)) : undefined;
 }
 
 export function isStandardLibraryDeclaration(context: TransformationContext, declaration: ts.Declaration): boolean {
     const parseTreeNode = ts.getParseTreeNode(declaration) ?? declaration;
-    const sourceFile = parseTreeNode.getSourceFile();
+    const sourceFile = typeof parseTreeNode.getSourceFile === "function" ? parseTreeNode.getSourceFile() : undefined;
     if (!sourceFile) {
         return false;
     }
@@ -60,7 +63,9 @@ export function isStandardLibraryType(
     type: ts.Type,
     name: string | undefined
 ): boolean {
-    const symbol = type.getSymbol();
+    // TypeScript 7 exposes the symbol as a property on object types, while
+    // legacy checker wrappers expect getSymbol(). Support both forms.
+    const symbol = type.symbol ?? type.getSymbol?.();
     if (!symbol || (name ? symbol.name !== name : symbol.name === "__type")) {
         return false;
     }
@@ -87,7 +92,7 @@ export function inferAssignedType(context: TransformationContext, expression: ts
 }
 
 export function getAllCallSignatures(type: ts.Type): readonly ts.Signature[] {
-    return type.isUnion() ? type.types.flatMap(getAllCallSignatures) : type.getCallSignatures();
+    return type.isUnion() ? asTypeArray(type.types).flatMap(getAllCallSignatures) : type.getCallSignatures();
 }
 
 // Returns true for expressions that may have effects when evaluated
@@ -120,6 +125,6 @@ export function isConstIdentifier(context: TransformationContext, node: ts.Node)
         return false;
     }
     return symbol.declarations.some(
-        d => ts.isVariableDeclarationList(d.parent) && (d.parent.flags & ts.NodeFlags.Const) !== 0
+        d => d.parent && ts.isVariableDeclarationList(d.parent) && (d.parent.flags & ts.NodeFlags.Const) !== 0
     );
 }

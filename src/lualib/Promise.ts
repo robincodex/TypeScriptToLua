@@ -10,8 +10,8 @@ export const enum PromiseState {
 }
 
 type PromiseExecutor<T> = ConstructorParameters<typeof Promise<T>>[0];
-type PromiseResolve<T> = Parameters<PromiseExecutor<T>>[0];
-type PromiseReject = Parameters<PromiseExecutor<unknown>>[1];
+type PromiseResolve<T> = (this: void, value: T | PromiseLike<T>) => void;
+type PromiseReject = (this: void, reason?: any) => void;
 type PromiseResolveCallback<TValue, TResult> = (value: TValue) => TResult | PromiseLike<TResult>;
 type PromiseRejectCallback<TResult> = (reason: any) => TResult | PromiseLike<TResult>;
 
@@ -36,7 +36,7 @@ function isPromiseLike<T>(this: void, value: unknown): value is PromiseLike<T> {
 
 function doNothing(): void {}
 
-const pcall = _G.pcall;
+const pcall: (fn: (...args: any[]) => any, ...args: any[]) => LuaMultiReturn<[boolean, any]> = _G.pcall as any;
 
 export class __TS__Promise<T> implements Promise<T> {
     public state = PromiseState.Pending;
@@ -74,9 +74,8 @@ export class __TS__Promise<T> implements Promise<T> {
         // Avoid unnecessary local functions allocations by using `pcall` explicitly
         const [success, error] = pcall(
             executor,
-            undefined,
-            v => this.resolve(v),
-            err => this.reject(err)
+            (v: any) => this.resolve(v),
+            (err: any) => this.reject(err)
         );
         if (!success) {
             // When a promise executor throws, the promise should be rejected with the thrown object as reason
@@ -86,6 +85,7 @@ export class __TS__Promise<T> implements Promise<T> {
 
     // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/then
     public then<TResult1 = T, TResult2 = never>(
+        this: __TS__Promise<T>,
         onFulfilled?: PromiseResolveCallback<T, TResult1>,
         onRejected?: PromiseRejectCallback<TResult2>
     ): Promise<TResult1 | TResult2> {
@@ -102,7 +102,11 @@ export class __TS__Promise<T> implements Promise<T> {
     }
 
     // Both callbacks should never throw!
-    public addCallbacks(fulfilledCallback: (value: T) => void, rejectedCallback: (rejectionReason: any) => void): void {
+    public addCallbacks(
+        this: __TS__Promise<T>,
+        fulfilledCallback: (this: void, value: T) => void,
+        rejectedCallback: (this: void, rejectionReason: any) => void
+    ): void {
         if (this.state === PromiseState.Fulfilled) {
             // If promise already resolved, immediately call callback. We don't even need to store rejected callback
             // Tail call return is important!
@@ -118,7 +122,10 @@ export class __TS__Promise<T> implements Promise<T> {
     }
 
     // https://developer.mozilla.org/en-US/docs/Web/JavaScript/Reference/Global_Objects/Promise/catch
-    public catch<TResult = never>(onRejected?: (reason: any) => TResult | PromiseLike<TResult>): Promise<T | TResult> {
+    public catch<TResult = never>(
+        this: __TS__Promise<T>,
+        onRejected?: (reason: any) => TResult | PromiseLike<TResult>
+    ): Promise<T | TResult> {
         return this.then(undefined, onRejected);
     }
 
@@ -126,7 +133,7 @@ export class __TS__Promise<T> implements Promise<T> {
     // Delegates to .then() so that a new Promise is returned (per ES spec §27.2.5.3)
     // and the original fulfillment value / rejection reason is preserved.
     // reference: https://github.com/tc39/proposal-promise-finally/blob/fd934c0b42d59bf8d9446e737ba14d50a9067216/polyfill.js#L34-L41
-    public finally(onFinally?: () => void): Promise<T> {
+    public finally(this: __TS__Promise<T>, onFinally?: () => void): Promise<T> {
         if (typeof onFinally !== "function") {
             return this.then(onFinally, onFinally);
         }
@@ -139,7 +146,7 @@ export class __TS__Promise<T> implements Promise<T> {
         );
     }
 
-    private resolve(value: T | PromiseLike<T>): void {
+    private resolve(this: __TS__Promise<T>, value: T | PromiseLike<T>): void {
         if (isPromiseLike(value)) {
             // Tail call return is important!
             return (value as __TS__Promise<T>).addCallbacks(
@@ -158,7 +165,7 @@ export class __TS__Promise<T> implements Promise<T> {
         }
     }
 
-    private reject(reason: any): void {
+    private reject(this: __TS__Promise<T>, reason: any): void {
         // Reject this promise, if it is still pending. This function is passed to the constructor function.
         if (this.state === PromiseState.Pending) {
             this.state = PromiseState.Rejected;
@@ -169,29 +176,32 @@ export class __TS__Promise<T> implements Promise<T> {
         }
     }
 
-    private invokeCallbacks<T>(callbacks: ReadonlyArray<(value: T) => void>, value: T): void {
+    private invokeCallbacks<T>(
+        this: __TS__Promise<T>,
+        callbacks: ReadonlyArray<(this: void, value: T) => void>,
+        value: T
+    ): void {
         const callbacksLength = callbacks.length;
 
         if (callbacksLength !== 0) {
             for (const i of $range(1, callbacksLength - 1)) {
-                callbacks[i - 1](value);
+                const callback = callbacks[i - 1];
+                if (callback !== undefined) callback(value);
             }
             // Tail call optimization for a common case.
-            return callbacks[callbacksLength - 1](value);
+            const callback = callbacks[callbacksLength - 1];
+            if (callback !== undefined) return callback(value);
         }
     }
 
     private createPromiseResolvingCallback<TResult1, TResult2>(
+        this: __TS__Promise<T>,
         f: PromiseResolveCallback<T, TResult1> | PromiseRejectCallback<TResult2>,
         resolve: (data: TResult1 | TResult2) => void,
         reject: (reason: any) => void
-    ) {
+    ): (this: void, value: T) => void {
         return (value: T): void => {
-            const [success, resultOrError] = pcall<
-                undefined,
-                [T],
-                TResult1 | PromiseLike<TResult1> | TResult2 | PromiseLike<TResult2>
-            >(f, undefined, value);
+            const [success, resultOrError] = pcall(f, value);
             if (!success) {
                 // Tail call return is important!
                 return reject(resultOrError);
@@ -202,6 +212,7 @@ export class __TS__Promise<T> implements Promise<T> {
     }
 
     private handleCallbackValue<TResult1, TResult2, TResult extends TResult1 | TResult2>(
+        this: __TS__Promise<T>,
         value: TResult | PromiseLike<TResult>,
         resolve: (data: TResult1 | TResult2) => void,
         reject: (reason: any) => void

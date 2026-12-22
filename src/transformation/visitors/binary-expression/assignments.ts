@@ -1,5 +1,5 @@
-import * as ts from "typescript";
-import { SyntaxKind } from "typescript";
+import * as ts from "../../../typescript";
+import { SyntaxKind } from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { TransformationContext } from "../../context";
 import { validateAssignment } from "../../utils/assignment-validation";

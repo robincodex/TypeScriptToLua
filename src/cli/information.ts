@@ -1,6 +1,9 @@
 import { optionDeclarations } from "./parse";
+import { createRequire } from "module";
 
-export const { version } = require("../../package.json");
+const packageRequire = createRequire(`${process.cwd()}/package.json`);
+
+export const { version } = packageRequire("./package.json");
 export const versionString = `Version ${version}`;
 
 const helpString = `

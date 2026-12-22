@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { TransformationContext } from "../../context";
 import { assert } from "../../../utils";
@@ -71,6 +71,48 @@ const requiresLua53 = new Set([
     ExtensionKind.FloorDivisionOperatorMethodType,
 ]);
 
+const luaJitBitFunctions = new Map<ExtensionKind, string>([
+    [ExtensionKind.BitwiseAndOperatorType, "band"],
+    [ExtensionKind.BitwiseAndOperatorMethodType, "band"],
+    [ExtensionKind.BitwiseOrOperatorType, "bor"],
+    [ExtensionKind.BitwiseOrOperatorMethodType, "bor"],
+    [ExtensionKind.BitwiseExclusiveOrOperatorType, "bxor"],
+    [ExtensionKind.BitwiseExclusiveOrOperatorMethodType, "bxor"],
+    [ExtensionKind.BitwiseLeftShiftOperatorType, "lshift"],
+    [ExtensionKind.BitwiseLeftShiftOperatorMethodType, "lshift"],
+    [ExtensionKind.BitwiseRightShiftOperatorType, "rshift"],
+    [ExtensionKind.BitwiseRightShiftOperatorMethodType, "rshift"],
+]);
+
+const luaJitUnaryBitFunctions = new Map<ExtensionKind, string>([
+    [ExtensionKind.BitwiseNotOperatorType, "bnot"],
+    [ExtensionKind.BitwiseNotOperatorMethodType, "bnot"],
+]);
+
+function createLuaJitMetamethodCall(
+    operand: lua.Expression,
+    methodName: string,
+    args: lua.Expression[],
+    fallback: lua.Expression,
+    node: ts.Node
+): lua.Expression {
+    const method = lua.createTableIndexExpression(operand, lua.createStringLiteral(methodName), node);
+    const hasTableMetamethod = lua.createBinaryExpression(
+        lua.createCallExpression(lua.createIdentifier("type"), [operand], node),
+        lua.createStringLiteral("table", node),
+        lua.SyntaxKind.EqualityOperator,
+        node
+    );
+    const guardedMethod = lua.createBinaryExpression(hasTableMetamethod, method, lua.SyntaxKind.AndOperator, node);
+    const metamethodCall = lua.createCallExpression(method, args, node);
+    return lua.createBinaryExpression(
+        lua.createBinaryExpression(guardedMethod, metamethodCall, lua.SyntaxKind.AndOperator, node),
+        fallback,
+        lua.SyntaxKind.OrOperator,
+        node
+    );
+}
+
 export const operatorExtensionTransformers: LanguageExtensionCallTransformerMap = {};
 for (const kind of binaryOperatorMappings.keys()) {
     operatorExtensionTransformers[kind] = transformBinaryOperator;
@@ -80,12 +122,37 @@ for (const kind of unaryOperatorMappings.keys()) {
 }
 
 function transformBinaryOperator(context: TransformationContext, node: ts.CallExpression, kind: ExtensionKind) {
-    if (requiresLua53.has(kind)) checkHasLua53(context, node, kind);
-
     const args = getBinaryCallExtensionArgs(context, node, kind);
     if (!args) return lua.createNilLiteral();
 
     const [left, right] = transformOrderedExpressions(context, args);
+
+    if (context.luaTarget === LuaTarget.LuaJIT) {
+        const bitFunction = luaJitBitFunctions.get(kind);
+        if (bitFunction) {
+            const bitCall = lua.createCallExpression(
+                lua.createTableIndexExpression(lua.createIdentifier("bit"), lua.createStringLiteral(bitFunction)),
+                [left, right],
+                node
+            );
+            const metamethod =
+                bitFunction === "lshift" ? "__shl" : bitFunction === "rshift" ? "__shr" : `__${bitFunction}`;
+            return createLuaJitMetamethodCall(left, metamethod, [left, right], bitCall, node);
+        }
+        if (
+            kind === ExtensionKind.FloorDivisionOperatorType ||
+            kind === ExtensionKind.FloorDivisionOperatorMethodType
+        ) {
+            const floorCall = lua.createCallExpression(
+                lua.createTableIndexExpression(lua.createIdentifier("math"), lua.createStringLiteral("floor")),
+                [lua.createBinaryExpression(left, right, lua.SyntaxKind.DivisionOperator, node)],
+                node
+            );
+            return createLuaJitMetamethodCall(left, "__idiv", [left, right], floorCall, node);
+        }
+    } else if (requiresLua53.has(kind)) {
+        checkHasLua53(context, node, kind);
+    }
 
     const luaOperator = binaryOperatorMappings.get(kind);
     assert(luaOperator);
@@ -93,10 +160,44 @@ function transformBinaryOperator(context: TransformationContext, node: ts.CallEx
 }
 
 function transformUnaryOperator(context: TransformationContext, node: ts.CallExpression, kind: ExtensionKind) {
-    if (requiresLua53.has(kind)) checkHasLua53(context, node, kind);
-
     const arg = getUnaryCallExtensionArg(context, node, kind);
     if (!arg) return lua.createNilLiteral();
+
+    if (context.luaTarget === LuaTarget.LuaJIT) {
+        const bitFunction = luaJitUnaryBitFunctions.get(kind);
+        if (bitFunction) {
+            const operand = context.transformExpression(arg);
+            const bitCall = lua.createCallExpression(
+                lua.createTableIndexExpression(lua.createIdentifier("bit"), lua.createStringLiteral(bitFunction)),
+                [operand],
+                node
+            );
+            return createLuaJitMetamethodCall(operand, `__${bitFunction}`, [operand], bitCall, node);
+        }
+    } else if (requiresLua53.has(kind)) {
+        checkHasLua53(context, node, kind);
+    }
+
+    if (context.luaTarget === LuaTarget.LuaJIT && kind === ExtensionKind.LengthOperatorType) {
+        const operand = context.transformExpression(arg);
+        return createLuaJitMetamethodCall(
+            operand,
+            "__len",
+            [operand],
+            lua.createUnaryExpression(operand, lua.SyntaxKind.LengthOperator, node),
+            node
+        );
+    }
+    if (context.luaTarget === LuaTarget.LuaJIT && kind === ExtensionKind.LengthOperatorMethodType) {
+        const operand = context.transformExpression(arg);
+        return createLuaJitMetamethodCall(
+            operand,
+            "__len",
+            [operand],
+            lua.createUnaryExpression(operand, lua.SyntaxKind.LengthOperator, node),
+            node
+        );
+    }
 
     const luaOperator = unaryOperatorMappings.get(kind);
     assert(luaOperator);
@@ -104,22 +205,9 @@ function transformUnaryOperator(context: TransformationContext, node: ts.CallExp
 }
 
 function checkHasLua53(context: TransformationContext, node: ts.CallExpression, kind: ExtensionKind) {
-    const isBefore53 =
-        context.luaTarget === LuaTarget.Lua50 ||
-        context.luaTarget === LuaTarget.Lua51 ||
-        context.luaTarget === LuaTarget.Lua52 ||
-        context.luaTarget === LuaTarget.LuaJIT ||
-        context.luaTarget === LuaTarget.Universal;
-    if (isBefore53) {
-        const luaTarget = context.luaTarget === LuaTarget.Universal ? LuaTarget.Lua51 : context.luaTarget;
-        if (
-            kind === ExtensionKind.FloorDivisionOperatorType ||
-            kind === ExtensionKind.FloorDivisionOperatorMethodType
-        ) {
-            context.diagnostics.push(unsupportedForTarget(node, "Floor division operator", luaTarget));
-        } else {
-            // is bitwise operator
-            context.diagnostics.push(unsupportedForTarget(node, "Native bitwise operations", luaTarget));
-        }
+    if (kind === ExtensionKind.FloorDivisionOperatorType || kind === ExtensionKind.FloorDivisionOperatorMethodType) {
+        context.diagnostics.push(unsupportedForTarget(node, "Floor division operator", LuaTarget.LuaJIT));
+    } else {
+        context.diagnostics.push(unsupportedForTarget(node, "Native bitwise operations", LuaTarget.LuaJIT));
     }
 }

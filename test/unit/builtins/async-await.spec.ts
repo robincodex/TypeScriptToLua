@@ -1,10 +1,9 @@
-import { ModuleKind, ScriptTarget } from "typescript";
+import { ModuleKind, ScriptTarget } from "../../../src/typescript";
 import { LuaTarget } from "../../../src";
 import {
     awaitMustBeInAsyncFunction,
     unsupportedAsyncGenerator,
     unsupportedForAwaitOf,
-    unsupportedForTargetButOverrideAvailable,
 } from "../../../src/transformation/utils/diagnostics";
 import * as util from "../../util";
 
@@ -570,10 +569,7 @@ describe("try/catch in async function", () => {
         // Cannot execute LuaJIT with test runner
         {
             ...util.expectEachVersionExceptJit(builder => builder.expectToEqual({ result: 4 })),
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
+            [LuaTarget.LuaJIT]: builder => builder.expectToEqual({ result: 4 }),
         }
     );
 
@@ -596,10 +592,8 @@ describe("try/catch in async function", () => {
             ...util.expectEachVersionExceptJit(builder =>
                 builder.expectToEqual({ reason: "an error occurred in the async function: test error" })
             ),
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
+            [LuaTarget.LuaJIT]: builder =>
+                builder.expectToEqual({ reason: "an error occurred in the async function: test error" }),
         }
     );
 
@@ -626,10 +620,8 @@ describe("try/catch in async function", () => {
             ...util.expectEachVersionExceptJit(builder =>
                 builder.expectToEqual({ reason: "an error occurred in the async function: test error" })
             ),
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
+            [LuaTarget.LuaJIT]: builder =>
+                builder.expectToEqual({ reason: "an error occurred in the async function: test error" }),
         }
     );
 
@@ -1110,10 +1102,7 @@ describe("try/catch in async function", () => {
         `,
         {
             ...util.expectEachVersionExceptJit(builder => builder.expectToEqual({ result: "done" })),
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
+            [LuaTarget.LuaJIT]: builder => builder.expectToEqual({ result: "done" }),
         }
     );
 
@@ -1135,10 +1124,7 @@ describe("try/catch in async function", () => {
         `,
         {
             ...util.expectEachVersionExceptJit(builder => builder.expectToEqual({ results: [0, 2] })),
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
+            [LuaTarget.LuaJIT]: builder => builder.expectToEqual({ results: [0, 2] }),
         }
     );
 
@@ -1168,10 +1154,8 @@ describe("try/catch in async function", () => {
             ...util.expectEachVersionExceptJit(builder =>
                 builder.expectToEqual({ results: ["other", "end 0", "one", "end 1", "other", "end 2"] })
             ),
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([unsupportedForTargetButOverrideAvailable.code]),
+            [LuaTarget.LuaJIT]: builder =>
+                builder.expectToEqual({ results: ["other", "end 0", "one", "end 1", "other", "end 2"] }),
         }
     );
 
@@ -1202,17 +1186,10 @@ describe("try/catch in async function", () => {
                     results: ["inner done 0", "end 0", "inner done 2", "end 2", "after loop"],
                 })
             ),
-            // One diagnostic for each try statement
-            [LuaTarget.Lua50]: builder =>
-                builder.expectToHaveDiagnostics([
-                    unsupportedForTargetButOverrideAvailable.code,
-                    unsupportedForTargetButOverrideAvailable.code,
-                ]),
-            [LuaTarget.Lua51]: builder =>
-                builder.expectToHaveDiagnostics([
-                    unsupportedForTargetButOverrideAvailable.code,
-                    unsupportedForTargetButOverrideAvailable.code,
-                ]),
+            [LuaTarget.LuaJIT]: builder =>
+                builder.expectToEqual({
+                    results: ["inner done 0", "end 0", "inner done 2", "end 2", "after loop"],
+                }),
         }
     );
 

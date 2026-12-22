@@ -1,12 +1,13 @@
 #!/usr/bin/env node
-import * as ts from "typescript";
+import * as fs from "fs";
+import * as path from "path";
+import * as ts from "./typescript";
 import * as tstl from ".";
 import * as cliDiagnostics from "./cli/diagnostics";
 import { getHelpString, versionString } from "./cli/information";
 import { parseCommandLine } from "./cli/parse";
 import { createDiagnosticReporter } from "./cli/report";
-import { createConfigFileUpdater, locateConfigFile, parseConfigFileWithSystem } from "./cli/tsconfig";
-import { isBundleEnabled } from "./CompilerOptions";
+import { locateConfigFile, parseConfigFileWithSystem } from "./cli/tsconfig";
 import * as performance from "./measure-performance";
 
 const shouldBePretty = ({ pretty }: ts.CompilerOptions = {}) =>
@@ -15,10 +16,6 @@ const shouldBePretty = ({ pretty }: ts.CompilerOptions = {}) =>
 let reportDiagnostic = createDiagnosticReporter(false);
 function updateReportDiagnostic(options?: ts.CompilerOptions): void {
     reportDiagnostic = createDiagnosticReporter(shouldBePretty(options));
-}
-
-function createWatchStatusReporter(options?: ts.CompilerOptions): ts.WatchStatusReporter {
-    return ts.createWatchStatusReporter(ts.sys, shouldBePretty(options));
 }
 
 function executeCommandLine(args: string[]): void {
@@ -94,7 +91,8 @@ function performCompilation(
     rootNames: string[],
     projectReferences: readonly ts.ProjectReference[] | undefined,
     options: tstl.CompilerOptions,
-    configFileParsingDiagnostics?: readonly ts.Diagnostic[]
+    configFileParsingDiagnostics?: readonly ts.Diagnostic[],
+    exitProcess = true
 ): void {
     if (options.measurePerformance) performance.enableMeasurement();
 
@@ -124,88 +122,88 @@ function performCompilation(
             ? ts.ExitStatus.DiagnosticsPresent_OutputsSkipped
             : ts.ExitStatus.DiagnosticsPresent_OutputsGenerated;
 
-    return ts.sys.exit(exitCode);
+    if (exitProcess) return ts.sys.exit(exitCode);
 }
 
 function createWatchOfConfigFile(configFileName: string, optionsToExtend: tstl.CompilerOptions): void {
-    const watchCompilerHost = ts.createWatchCompilerHost(
-        configFileName,
-        optionsToExtend,
-        ts.sys,
-        ts.createSemanticDiagnosticsBuilderProgram,
-        undefined,
-        createWatchStatusReporter(optionsToExtend)
-    );
-
-    updateWatchCompilationHost(watchCompilerHost, optionsToExtend);
-    ts.createWatchProgram(watchCompilerHost);
+    const configDirectory = path.dirname(configFileName);
+    const compile = () => {
+        const configParseResult = parseConfigFileWithSystem(configFileName, optionsToExtend);
+        updateReportDiagnostic(configParseResult.options);
+        performCompilation(
+            configParseResult.fileNames,
+            configParseResult.projectReferences,
+            configParseResult.options,
+            ts.getConfigFileParsingDiagnostics(configParseResult),
+            false
+        );
+    };
+    compile();
+    startPollingWatch([configDirectory], compile);
 }
 
 function createWatchOfFilesAndCompilerOptions(rootFiles: string[], options: tstl.CompilerOptions): void {
-    const watchCompilerHost = ts.createWatchCompilerHost(
-        rootFiles,
-        options,
-        ts.sys,
-        ts.createSemanticDiagnosticsBuilderProgram,
-        undefined,
-        createWatchStatusReporter(options)
-    );
-
-    updateWatchCompilationHost(watchCompilerHost, options);
-    ts.createWatchProgram(watchCompilerHost);
+    const compile = () => performCompilation(rootFiles, undefined, options, undefined, false);
+    compile();
+    startPollingWatch(rootFiles, compile);
 }
 
-function updateWatchCompilationHost(
-    host: ts.WatchCompilerHost<ts.SemanticDiagnosticsBuilderProgram>,
-    optionsToExtend: tstl.CompilerOptions
-): void {
-    let hadErrorLastTime = true;
-    const updateConfigFile = createConfigFileUpdater(optionsToExtend);
+function collectWatchFiles(pathsToWatch: string[]): string[] {
+    const files: string[] = [];
+    const visit = (candidate: string): void => {
+        let stat: fs.Stats;
+        try {
+            stat = fs.statSync(candidate);
+        } catch {
+            return;
+        }
+        if (stat.isDirectory()) {
+            if (path.basename(candidate) === "node_modules") return;
+            for (const entry of fs.readdirSync(candidate)) visit(path.join(candidate, entry));
+            return;
+        }
+        if (/\.(?:tsx?|json)$/i.test(candidate)) files.push(candidate);
+    };
+    pathsToWatch.forEach(visit);
+    return files;
+}
 
-    const transpiler = new tstl.Transpiler();
-    host.afterProgramCreate = builderProgram => {
-        const program = builderProgram.getProgram();
-        const options = builderProgram.getCompilerOptions() as tstl.CompilerOptions;
-
-        if (options.measurePerformance) performance.enableMeasurement();
-
-        const configFileParsingDiagnostics: ts.Diagnostic[] = updateConfigFile(options);
-
-        let sourceFiles: ts.SourceFile[] | undefined;
-        if (!isBundleEnabled(options) && !hadErrorLastTime) {
-            sourceFiles = [];
-            while (true) {
-                const currentFile = builderProgram.getSemanticDiagnosticsOfNextAffectedFile();
-                if (!currentFile) break;
-
-                if ("fileName" in currentFile.affected) {
-                    sourceFiles.push(currentFile.affected);
-                } else {
-                    sourceFiles.push(...currentFile.affected.getSourceFiles());
+function startPollingWatch(pathsToWatch: string[], compile: () => void): void {
+    let known = new Map<string, number>();
+    const snapshot = () => {
+        const current = new Map<string, number>();
+        for (const fileName of collectWatchFiles(pathsToWatch)) {
+            try {
+                current.set(fileName, fs.statSync(fileName).mtimeMs);
+            } catch {
+                current.set(fileName, -1);
+            }
+        }
+        return current;
+    };
+    known = snapshot();
+    let compiling = false;
+    setInterval(() => {
+        const current = snapshot();
+        let changed = current.size !== known.size;
+        if (!changed) {
+            for (const [fileName, modifiedTime] of current) {
+                if (known.get(fileName) !== modifiedTime) {
+                    changed = true;
+                    break;
                 }
             }
         }
-
-        const { diagnostics: emitDiagnostics } = transpiler.emit({ program, sourceFiles });
-
-        const diagnostics = ts.sortAndDeduplicateDiagnostics([
-            ...configFileParsingDiagnostics,
-            ...program.getOptionsDiagnostics(),
-            ...program.getSyntacticDiagnostics(),
-            ...program.getGlobalDiagnostics(),
-            ...program.getSemanticDiagnostics(),
-            ...emitDiagnostics,
-        ]);
-
-        diagnostics.forEach(reportDiagnostic);
-
-        if (options.measurePerformance) reportPerformance();
-
-        const errors = diagnostics.filter(d => d.category === ts.DiagnosticCategory.Error);
-        hadErrorLastTime = errors.length > 0;
-
-        host.onWatchStatusChange!(cliDiagnostics.watchErrorSummary(errors.length), host.getNewLine(), options);
-    };
+        known = current;
+        if (changed && !compiling) {
+            compiling = true;
+            try {
+                compile();
+            } finally {
+                compiling = false;
+            }
+        }
+    }, 100);
 }
 
 function reportPerformance() {
@@ -221,17 +219,13 @@ function reportPerformance() {
 
 function checkNodeVersion(): void {
     const [major, minor] = process.version.slice(1).split(".").map(Number);
-    const isValid = major > 12 || (major === 12 && minor >= 13);
+    const isValid = major > 22 || (major === 22 && minor >= 13) || (major === 20 && minor >= 19);
     if (!isValid) {
-        console.error(`TypeScriptToLua requires Node.js >=12.13.0, the current version is ${process.version}`);
+        console.error(`TypeScriptToLua requires Node.js 20.19 or 22.13+, the current version is ${process.version}`);
         process.exit(1);
     }
 }
 
 checkNodeVersion();
-
-if (ts.sys.setBlocking) {
-    ts.sys.setBlocking();
-}
 
 executeCommandLine(ts.sys.args);

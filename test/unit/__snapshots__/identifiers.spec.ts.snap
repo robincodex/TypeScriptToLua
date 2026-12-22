@@ -248,8 +248,8 @@ exports[`unicode identifiers in supporting environments (luajit) destructuring p
 "local ____exports = {}
 function ____exports.__main(self)
     local ____temp_0 = {foo = "foobar"}
-    local _̀ः٠‿ = ____temp_0.foo
-    return _̀ः٠‿
+    local ______300_903_660_203F = ____temp_0.foo
+    return ______300_903_660_203F
 end
 return ____exports"
 `;
@@ -258,8 +258,8 @@ exports[`unicode identifiers in supporting environments (luajit) destructuring p
 "local ____exports = {}
 function ____exports.__main(self)
     local ____temp_0 = {foo = "foobar"}
-    local ɥɣɎɌͼƛಠ = ____temp_0.foo
-    return ɥɣɎɌͼƛಠ
+    local _____265_263_24E_24C_37C_19B_CA0 = ____temp_0.foo
+    return _____265_263_24E_24C_37C_19B_CA0
 end
 return ____exports"
 `;
@@ -268,8 +268,8 @@ exports[`unicode identifiers in supporting environments (luajit) destructuring p
 "local ____exports = {}
 function ____exports.__main(self)
     local ____temp_0 = {foo = "foobar"}
-    local 𝛼𝛽𝚫 = ____temp_0.foo
-    return 𝛼𝛽𝚫
+    local _____D835_DEFC_D835_DEFD_D835_DEAB = ____temp_0.foo
+    return _____D835_DEFC_D835_DEFD_D835_DEAB
 end
 return ____exports"
 `;
@@ -277,9 +277,9 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) destructuring shorthand ("_̀ः٠‿") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local ____temp_0 = {_̀ः٠‿ = "foobar"}
-    local _̀ः٠‿ = ____temp_0._̀ः٠‿
-    return _̀ः٠‿
+    local ____temp_0 = {["_̀ः٠‿"] = "foobar"}
+    local ______300_903_660_203F = ____temp_0["_̀ः٠‿"]
+    return ______300_903_660_203F
 end
 return ____exports"
 `;
@@ -287,9 +287,9 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) destructuring shorthand ("ɥɣɎɌͼƛಠ") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local ____temp_0 = {ɥɣɎɌͼƛಠ = "foobar"}
-    local ɥɣɎɌͼƛಠ = ____temp_0.ɥɣɎɌͼƛಠ
-    return ɥɣɎɌͼƛಠ
+    local ____temp_0 = {["ɥɣɎɌͼƛಠ"] = "foobar"}
+    local _____265_263_24E_24C_37C_19B_CA0 = ____temp_0["ɥɣɎɌͼƛಠ"]
+    return _____265_263_24E_24C_37C_19B_CA0
 end
 return ____exports"
 `;
@@ -297,9 +297,9 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) destructuring shorthand ("𝛼𝛽𝚫") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local ____temp_0 = {𝛼𝛽𝚫 = "foobar"}
-    local 𝛼𝛽𝚫 = ____temp_0.𝛼𝛽𝚫
-    return 𝛼𝛽𝚫
+    local ____temp_0 = {["𝛼𝛽𝚫"] = "foobar"}
+    local _____D835_DEFC_D835_DEFD_D835_DEAB = ____temp_0["𝛼𝛽𝚫"]
+    return _____D835_DEFC_D835_DEFD_D835_DEAB
 end
 return ____exports"
 `;
@@ -307,10 +307,10 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) function ("_̀ः٠‿") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local function _̀ः٠‿(self, arg)
+    local function ______300_903_660_203F(self, arg)
         return "foo" .. arg
     end
-    return _̀ः٠‿(nil, "bar")
+    return ______300_903_660_203F(nil, "bar")
 end
 return ____exports"
 `;
@@ -318,10 +318,10 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) function ("ɥɣɎɌͼƛಠ") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local function ɥɣɎɌͼƛಠ(self, arg)
+    local function _____265_263_24E_24C_37C_19B_CA0(self, arg)
         return "foo" .. arg
     end
-    return ɥɣɎɌͼƛಠ(nil, "bar")
+    return _____265_263_24E_24C_37C_19B_CA0(nil, "bar")
 end
 return ____exports"
 `;
@@ -329,10 +329,10 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) function ("𝛼𝛽𝚫") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local function 𝛼𝛽𝚫(self, arg)
+    local function _____D835_DEFC_D835_DEFD_D835_DEAB(self, arg)
         return "foo" .. arg
     end
-    return 𝛼𝛽𝚫(nil, "bar")
+    return _____D835_DEFC_D835_DEFD_D835_DEAB(nil, "bar")
 end
 return ____exports"
 `;
@@ -340,8 +340,8 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) identifier name ("_̀ः٠‿") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local _̀ः٠‿ = "foobar"
-    return _̀ः٠‿
+    local ______300_903_660_203F = "foobar"
+    return ______300_903_660_203F
 end
 return ____exports"
 `;
@@ -349,8 +349,8 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) identifier name ("ɥɣɎɌͼƛಠ") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local ɥɣɎɌͼƛಠ = "foobar"
-    return ɥɣɎɌͼƛಠ
+    local _____265_263_24E_24C_37C_19B_CA0 = "foobar"
+    return _____265_263_24E_24C_37C_19B_CA0
 end
 return ____exports"
 `;
@@ -358,8 +358,8 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) identifier name ("𝛼𝛽𝚫") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local 𝛼𝛽𝚫 = "foobar"
-    return 𝛼𝛽𝚫
+    local _____D835_DEFC_D835_DEFD_D835_DEAB = "foobar"
+    return _____D835_DEFC_D835_DEFD_D835_DEAB
 end
 return ____exports"
 `;
@@ -367,10 +367,10 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) method ("_̀ः٠‿") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local foo = {_̀ः٠‿ = function(self, arg)
+    local foo = {["_̀ः٠‿"] = function(self, arg)
         return "foo" .. arg
     end}
-    return foo:_̀ः٠‿("bar")
+    return foo["_̀ः٠‿"](foo, "bar")
 end
 return ____exports"
 `;
@@ -378,10 +378,10 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) method ("ɥɣɎɌͼƛಠ") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local foo = {ɥɣɎɌͼƛಠ = function(self, arg)
+    local foo = {["ɥɣɎɌͼƛಠ"] = function(self, arg)
         return "foo" .. arg
     end}
-    return foo:ɥɣɎɌͼƛಠ("bar")
+    return foo["ɥɣɎɌͼƛಠ"](foo, "bar")
 end
 return ____exports"
 `;
@@ -389,10 +389,10 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) method ("𝛼𝛽𝚫") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local foo = {𝛼𝛽𝚫 = function(self, arg)
+    local foo = {["𝛼𝛽𝚫"] = function(self, arg)
         return "foo" .. arg
     end}
-    return foo:𝛼𝛽𝚫("bar")
+    return foo["𝛼𝛽𝚫"](foo, "bar")
 end
 return ____exports"
 `;
@@ -400,8 +400,8 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) property name ("_̀ः٠‿") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local x = {_̀ः٠‿ = "foobar"}
-    return x._̀ः٠‿
+    local x = {["_̀ः٠‿"] = "foobar"}
+    return x["_̀ः٠‿"]
 end
 return ____exports"
 `;
@@ -409,8 +409,8 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) property name ("ɥɣɎɌͼƛಠ") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local x = {ɥɣɎɌͼƛಠ = "foobar"}
-    return x.ɥɣɎɌͼƛಠ
+    local x = {["ɥɣɎɌͼƛಠ"] = "foobar"}
+    return x["ɥɣɎɌͼƛಠ"]
 end
 return ____exports"
 `;
@@ -418,8 +418,8 @@ return ____exports"
 exports[`unicode identifiers in supporting environments (luajit) property name ("𝛼𝛽𝚫") 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local x = {𝛼𝛽𝚫 = "foobar"}
-    return x.𝛼𝛽𝚫
+    local x = {["𝛼𝛽𝚫"] = "foobar"}
+    return x["𝛼𝛽𝚫"]
 end
 return ____exports"
 `;

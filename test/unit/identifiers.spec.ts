@@ -592,7 +592,7 @@ describe("lua keyword as identifier doesn't interfere with lua's value", () => {
         const bit32 = 1;
         return bit32 << 1;
         `
-            .setOptions({ luaTarget: LuaTarget.Lua52 })
+            .setOptions({ luaTarget: LuaTarget.LuaJIT })
             .expectToMatchJsResult();
     });
 
@@ -876,7 +876,7 @@ test("customName rename function", () => {
 
     expect(result.transpiledFiles).not.toHaveLength(0);
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above
@@ -895,7 +895,7 @@ test("customName rename variable", () => {
         .expectToEqual({ result2: 3 })
         .getLuaResult();
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above
@@ -927,7 +927,7 @@ test("customName rename classes", () => {
     const result = testModule.getLuaResult();
     expect(result.transpiledFiles).not.toHaveLength(0);
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above
@@ -956,7 +956,7 @@ test("customName rename namespace", () => {
     const result = testModule.getLuaResult();
     expect(result.transpiledFiles).not.toHaveLength(0);
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above
@@ -980,7 +980,7 @@ test("customName rename declared function", () => {
     const result = testModule.getLuaResult();
     expect(result.transpiledFiles).not.toHaveLength(0);
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above
@@ -1009,7 +1009,7 @@ test("customName rename import specifier", () => {
     const result = testModule.getLuaResult();
     expect(result.transpiledFiles).not.toHaveLength(0);
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above
@@ -1043,7 +1043,7 @@ test("customName import specifier from declarations", () => {
     const result = testModule.getLuaResult();
     expect(result.transpiledFiles).not.toHaveLength(0);
 
-    const mainFile = result.transpiledFiles.find(f => f.outPath === "main.lua");
+    const mainFile = result.transpiledFiles.find(f => f.outPath.endsWith("main.lua"));
     expect(mainFile).toBeDefined();
 
     // avoid ts error "not defined", even though toBeDefined is being checked above

@@ -23,10 +23,7 @@ export function __TS__SourceMapTraceBack(this: void, fileName: string, sourceMap
             let trace: string;
             if (thread === undefined && message === undefined && level === undefined) {
                 trace = originalTraceback();
-            } else if (_VERSION.includes("Lua 5.0")) {
-                trace = originalTraceback(`[Level ${level}] ${message}`);
             } else {
-                // @ts-ignore Fails when compiled with Lua 5.0 types
                 trace = originalTraceback(thread, message, level);
             }
 
@@ -53,14 +50,18 @@ export function __TS__SourceMapTraceBack(this: void, fileName: string, sourceMap
             // Avoid matching anonymous function stack entries like `in function <...>`
             // by excluding `<` before the file path.
             // TODO: This will still fail for paths containing spaces.
-            let [result] = string.gsub(trace, "([^%s<]+)%.lua:(%d+)", (file, line) =>
-                replacer(`${file}.lua`, `${file}.ts`, line)
+            let [result] = string.gsub(
+                trace,
+                "([^%s<]+)%.lua:(%d+)",
+                function (this: void, file: string, line: string) {
+                    return replacer(`${file}.lua`, `${file}.ts`, line);
+                }
             );
 
             const stringReplacer = (file: string, line: string) => {
                 const fileSourceMap: SourceMap = globalThis.__TS__sourcemap[file];
                 if (fileSourceMap !== undefined && fileSourceMap[line] !== undefined) {
-                    const chunkName = __TS__Match(file, '%[string "([^"]+)"%]')[0];
+                    const chunkName = __TS__Match(file, '%[string "([^"]+)"%]')[0] ?? file;
                     const [sourceName] = string.gsub(chunkName, ".lua$", ".ts");
                     const data = fileSourceMap[line];
                     if (typeof data === "number") {
@@ -72,7 +73,13 @@ export function __TS__SourceMapTraceBack(this: void, fileName: string, sourceMap
 
                 return `${file}:${line}`;
             };
-            [result] = string.gsub(result, '(%[string "[^"]+"%]):(%d+)', (file, line) => stringReplacer(file, line));
+            [result] = string.gsub(
+                result,
+                '(%[string "[^"]+"%]):(%d+)',
+                function (this: void, file: string, line: string) {
+                    return stringReplacer(file, line);
+                }
+            );
 
             return result;
         }) as typeof debug.traceback;

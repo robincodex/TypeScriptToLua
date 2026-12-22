@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 
 export enum AnnotationKind {
     CustomConstructor = "customConstructor",
@@ -19,12 +19,16 @@ export interface Annotation {
 export type AnnotationsMap = Map<AnnotationKind, Annotation>;
 
 function collectAnnotations(source: ts.Symbol | ts.Signature, annotationsMap: AnnotationsMap): void {
-    for (const tag of source.getJsDocTags()) {
+    const tags = typeof source.getJsDocTags === "function" ? source.getJsDocTags() ?? [] : [];
+    for (const tag of tags) {
         const tagName = annotationValues.get(tag.name.toLowerCase());
         if (!tagName) continue;
+        const rawText =
+            typeof tag.text === "string" ? tag.text : tag.text?.map((part: { text: string }) => part.text).join("");
+        const normalizedText = rawText?.replace(/\s*\*+\/?\s*$/, "").trim();
         const annotation: Annotation = {
             kind: tag.name as AnnotationKind,
-            args: tag.text?.map(p => p.text) ?? [],
+            args: normalizedText ? normalizedText.split(/\s+/) : [],
         };
         annotationsMap.set(tagName, annotation);
     }
@@ -65,7 +69,7 @@ export function getNodeAnnotations(node: ts.Node): AnnotationsMap {
     if (known) return known;
 
     const annotationsMap: AnnotationsMap = new Map();
-    collectAnnotationsFromTags(annotationsMap, ts.getAllJSDocTags(node, ts.isJSDocUnknownTag));
+    collectAnnotationsFromTags(annotationsMap, ts.getAllJSDocTags(node));
 
     nodeAnnotations.set(node, annotationsMap);
     return annotationsMap;
@@ -104,12 +108,13 @@ export function getFileAnnotations(sourceFile: ts.SourceFile): AnnotationsMap {
 
 function getTagArgsFromComment(tag: ts.JSDocTag): string[] {
     if (tag.comment) {
-        if (typeof tag.comment === "string") {
-            const firstLine = tag.comment.split("\n")[0];
-            return firstLine.trim().split(" ");
-        } else {
-            return tag.comment.map(part => part.text);
-        }
+        return tag.comment
+            .map(part => part.text)
+            .join("")
+            .replace(/\s*\*+\/?\s*$/, "")
+            .trim()
+            .split(/\s+/)
+            .filter(Boolean);
     }
 
     return [];

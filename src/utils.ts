@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "./typescript";
 import * as nativeAssert from "assert";
 import * as path from "path";
 

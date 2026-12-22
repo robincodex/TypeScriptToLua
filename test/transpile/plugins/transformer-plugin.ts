@@ -1,7 +1,7 @@
 /**
  * This is a TS tranformer plugin that replaces any return statement to 'return true'.
  */
-import * as ts from "typescript";
+import * as ts from "../../../src/typescript";
 
 const replaceNode = (node: ts.Node) => {
     if (ts.isReturnStatement(node)) {

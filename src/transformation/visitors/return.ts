@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { FunctionVisitor, TransformationContext } from "../context";
 import { validateAssignment } from "../utils/assignment-validation";
@@ -120,7 +120,7 @@ export function createReturnStatement(
 ): lua.ReturnStatement {
     if (isInAsyncFunction(node)) {
         return lua.createReturnStatement([
-            lua.createCallExpression(lua.createIdentifier("____awaiter_resolve"), [lua.createNilLiteral(), ...values]),
+            lua.createCallExpression(lua.createIdentifier("____awaiter_resolve"), values),
         ]);
     }
 

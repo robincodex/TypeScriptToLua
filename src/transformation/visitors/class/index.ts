@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { AllAccessorDeclarations, FunctionVisitor, TransformationContext } from "../../context";
 import {
@@ -18,7 +18,6 @@ import { transformClassInstanceFields, transformStaticPropertyDeclaration } from
 import { transformMethodDeclaration } from "./members/method";
 import { getExtendedNode, getExtendedType, isStaticNode } from "./utils";
 import { createClassSetup } from "./setup";
-import { LuaTarget } from "../../../CompilerOptions";
 import { transformInPrecedingStatementScope } from "../../utils/preceding-statements";
 import { createClassPropertyDecoratingExpression } from "./decorators";
 import { findFirstNodeAbove } from "../../utils/typescript";
@@ -132,13 +131,10 @@ function transformClassLikeDeclaration(
     } else if (instanceFields.length > 0) {
         // Generate a constructor if none was defined in a class with instance fields that need initialization
         // localClassName.prototype.____constructor = function(self, ...)
-        //     baseClassName.prototype.____constructor(self, ...)  // or unpack(arg) for Lua 5.0
+        //     baseClassName.prototype.____constructor(self, ...)
         //     ...
         const constructorBody = transformClassInstanceFields(context, instanceFields);
-        const argsExpression =
-            context.luaTarget === LuaTarget.Lua50
-                ? lua.createCallExpression(lua.createIdentifier("unpack"), [lua.createArgLiteral()])
-                : lua.createDotsLiteral();
+        const argsExpression = lua.createDotsLiteral();
         const superCall = lua.createExpressionStatement(
             lua.createCallExpression(
                 lua.createTableIndexExpression(

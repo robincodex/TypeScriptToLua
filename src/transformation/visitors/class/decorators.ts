@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { TransformationContext } from "../../context";
 import { decoratorInvalidContext, incompleteFieldDecoratorWarning } from "../../utils/diagnostics";
@@ -13,7 +13,11 @@ export function transformDecoratorExpression(context: TransformationContext, dec
     const expression = decorator.expression;
     const type = context.checker.getTypeAtLocation(expression);
     const callContext = getFunctionContextType(context, type);
-    if (callContext === ContextType.Void) {
+    const isDecoratorCallback = context.checker.getSignaturesOfType(type, ts.SignatureKind.Call).some(signature => {
+        const declarationText = signature.getDeclaration?.()?.getText?.() ?? "";
+        return declarationText.includes("DecoratorContext") && !/\bthis\s*:\s*void\b/.test(declarationText);
+    });
+    if (callContext === ContextType.Void && !isDecoratorCallback) {
         context.diagnostics.push(decoratorInvalidContext(decorator));
     }
 

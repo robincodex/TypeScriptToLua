@@ -1,5 +1,6 @@
 import * as path from "path";
-import * as ts from "typescript";
+import { jest } from "@jest/globals";
+import * as ts from "../../src/typescript";
 import { getEmitPath, getSourceDir } from "../../src";
 import * as util from "../util";
 

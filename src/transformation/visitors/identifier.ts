@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { transformBuiltinIdentifierExpression, checkForLuaLibType } from "../builtins";
 import { isPromiseClass, createPromiseIdentifier } from "../builtins/promise";
@@ -8,11 +8,11 @@ import { createExportedIdentifier, getSymbolExportScope } from "../utils/export"
 import { createSafeName, hasUnsafeIdentifierName } from "../utils/safe-names";
 import { getIdentifierSymbolId } from "../utils/symbols";
 import { getOptionalContinuationData, isOptionalContinuation } from "./optional-chaining";
-import { isStandardLibraryType } from "../utils/typescript";
+import { isAmbientNode, isStandardLibraryType } from "../utils/typescript";
 import { getExtensionKindForNode, getExtensionKindForSymbol } from "../utils/language-extensions";
 import { callExtensions } from "./language-extensions/call-extension";
 import { isIdentifierExtensionValue, reportInvalidExtensionValue } from "./language-extensions/identifier";
-import { Annotation, AnnotationKind, getNodeAnnotations } from "../utils/annotations";
+import { Annotation, AnnotationKind, getNodeAnnotations, getSymbolAnnotations } from "../utils/annotations";
 
 export function transformIdentifier(context: TransformationContext, identifier: ts.Identifier): lua.Identifier {
     return transformNonValueIdentifier(context, identifier, context.checker.getSymbolAtLocation(identifier));
@@ -51,6 +51,8 @@ export function getCustomNameFromSymbol(context: TransformationContext, symbol?:
                 retVal = customNameAnnotation.args[0];
             }
         }
+
+        retVal ??= getSymbolAnnotations(symbol).get(AnnotationKind.CustomName)?.args[0];
     }
 
     return retVal;
@@ -82,6 +84,12 @@ function transformNonValueIdentifier(
             reportInvalidExtensionValue(context, identifier, extensionKind);
             return lua.createAnonymousIdentifier(identifier);
         }
+    }
+
+    // Keep the runtime global environment name, while still renaming a user
+    // variable that happens to shadow `_G`.
+    if (identifier.text === "_G" && (identifier.pos < 0 || !symbol || symbol.declarations?.some(isAmbientNode))) {
+        return lua.createIdentifier("_G", identifier, getIdentifierSymbolId(context, identifier, symbol), "_G");
     }
 
     const type = context.checker.getTypeAtLocation(identifier);

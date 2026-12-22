@@ -22,26 +22,15 @@ function getErrorStack(constructor: () => any): string | undefined {
         }
     }
 
-    if (_VERSION.includes("Lua 5.0")) {
-        return debug.traceback(`[Level ${level}]`);
-        // @ts-ignore Fails when compiled with Lua 5.0 types
-    } else if (_VERSION === "Lua 5.1") {
-        // Lua 5.1 and LuaJIT have a bug where it's not possible to specify the level without a message.
-        // @ts-ignore Fails when compiled with Lua 5.0 types
-        return string.sub(debug.traceback("", level), 2);
-    } else {
-        // @ts-ignore Fails when compiled with Lua 5.0 types
-        return debug.traceback(undefined, level);
-    }
+    // LuaJIT follows Lua 5.1's traceback calling convention.
+    return string.sub(debug.traceback("", level), 2);
 }
 
 function wrapErrorToString<T extends Error>(getDescription: (this: T) => string): (this: T) => string {
     return function (this: Error): string {
-        const description = getDescription.call(this as T);
+        const description = (getDescription as any)(this as T);
         const caller = debug.getinfo(3, "f");
-        // @ts-ignore Fails when compiled with Lua 5.0 types
-        const isClassicLua = _VERSION.includes("Lua 5.0");
-        if (isClassicLua || (caller && caller.func !== error)) {
+        if (caller && caller.func !== error) {
             return description;
         } else {
             return `${description}\n${this.stack}`;

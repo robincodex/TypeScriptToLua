@@ -1,5 +1,5 @@
 {
     "tstl": {
-        "luaTarget": "5.4"
+        "luaTarget": "JIT"
     }
 }

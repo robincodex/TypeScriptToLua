@@ -4,7 +4,7 @@
 // We can elide a lot of nodes especially tokens and keywords
 // because we don't create the AST from text
 
-import * as ts from "typescript";
+import * as ts from "./typescript";
 import { LuaLibFeature } from "./LuaLib";
 import { castArray } from "./utils";
 
@@ -25,7 +25,7 @@ export enum SyntaxKind {
     LabelStatement,
     ReturnStatement,
     BreakStatement,
-    ContinueStatement, // Luau only.
+    ContinueStatement,
     ExpressionStatement,
 
     // Expression
@@ -46,7 +46,7 @@ export enum SyntaxKind {
     Identifier,
     TableIndexExpression,
     ParenthesizedExpression,
-    ConditionalExpression, // Luau only
+    ConditionalExpression,
 
     // Operators
 
@@ -188,7 +188,7 @@ export function setNodeOriginal<T extends Node>(node: T | undefined, tsOriginal:
 function getSourcePosition(sourceNode: ts.Node): TextRange | undefined {
     const parseTreeNode = ts.getParseTreeNode(sourceNode) ?? sourceNode;
     const sourceFile = parseTreeNode.getSourceFile();
-    if (sourceFile !== undefined && parseTreeNode.pos >= 0) {
+    if (sourceFile !== undefined && sourceFile.text !== undefined && parseTreeNode.pos >= 0) {
         const { line, character } = ts.getLineAndCharacterOfPosition(
             sourceFile,
             parseTreeNode.pos + parseTreeNode.getLeadingTriviaWidth()

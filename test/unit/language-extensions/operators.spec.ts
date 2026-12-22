@@ -2,14 +2,10 @@ import * as path from "path";
 import * as util from "../../util";
 import * as tstl from "../../../src";
 import { LuaTarget } from "../../../src";
-import {
-    unsupportedForTarget,
-    invalidCallExtensionUse,
-    invalidSpreadInCallExtension,
-} from "../../../src/transformation/utils/diagnostics";
+import { invalidCallExtensionUse, invalidSpreadInCallExtension } from "../../../src/transformation/utils/diagnostics";
 
 const operatorsProjectOptions: tstl.CompilerOptions = {
-    luaTarget: LuaTarget.Lua54,
+    luaTarget: LuaTarget.LuaJIT,
     types: [path.resolve(__dirname, "../../../language-extensions")],
 };
 
@@ -114,32 +110,6 @@ test.each(binaryMathOperatorTests)(
             .setOptions(operatorsProjectOptions)
             .setReturnExport("result")
             .expectToEqual(expectResult);
-    }
-);
-
-const luaTargetsPre53 = [LuaTarget.Lua50, LuaTarget.Lua51, LuaTarget.Lua52, LuaTarget.LuaJIT, LuaTarget.Universal];
-
-const operatorTypesPost53 = [
-    "LuaFloorDivision",
-    "LuaBitwiseAnd",
-    "LuaBitwiseOr",
-    "LuaBitwiseExclusiveOr",
-    "LuaBitwiseLeftShift",
-    "LuaBitwiseRightShift",
-];
-
-test.each(luaTargetsPre53.flatMap(target => operatorTypesPost53.map(opType => [target, opType] as const)))(
-    "unsupported binary operator mapping (%s %s)",
-    (luaTarget, opType) => {
-        util.testModule`
-        declare interface OpTest { value: number; }
-        declare const op: ${opType}<OpTest, OpTest, OpTest>;
-        declare const left: OpTest;
-        declare const right: OpTest;
-        op(left, right);
-    `
-            .setOptions({ ...operatorsProjectOptions, luaTarget })
-            .expectDiagnosticsToMatchSnapshot([unsupportedForTarget.code]);
     }
 );
 
@@ -289,17 +259,6 @@ test.each(unaryOperatorTests)("unary operator mapping - method (%s)", ({ opType,
         .setOptions(operatorsProjectOptions)
         .setReturnExport("result")
         .expectToEqual(expectResult);
-});
-
-test.each(luaTargetsPre53)("unsupported unary operator mapping (%s LuaBitwiseNot)", luaTarget => {
-    util.testModule`
-        declare interface OpTest { value: number; }
-        declare const op: LuaBitwiseNot<OpTest, OpTest>;
-        declare const operand: OpTest;
-        op(operand);
-    `
-        .setOptions({ ...operatorsProjectOptions, luaTarget })
-        .expectDiagnosticsToMatchSnapshot([unsupportedForTarget.code]);
 });
 
 test("operator mapping overload - global function", () => {

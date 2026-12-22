@@ -1,7 +1,11 @@
 import * as path from "path";
-import * as resolve from "resolve";
+import * as fs from "fs";
+import { createRequire } from "module";
+const packageRequire = createRequire(`${process.cwd()}/package.json`);
+import resolve from "resolve";
 import { SourceNode } from "source-map";
-import * as ts from "typescript";
+import * as ts from "../typescript";
+import * as pluginRuntime from "../index";
 // TODO: Don't depend on CLI?
 import * as cliDiagnostics from "../cli/diagnostics";
 import * as lua from "../LuaAST";
@@ -23,6 +27,7 @@ interface BaseFile {
 
 export interface ProcessedFile extends BaseFile {
     fileName: string;
+    sourceMapFileName?: string;
     luaAst?: lua.File;
     sourceMapNode?: SourceNode;
 }
@@ -33,8 +38,6 @@ export interface EmitFile extends BaseFile {
 
 export const getConfigDirectory = (options: ts.CompilerOptions) =>
     options.configFilePath ? path.dirname(options.configFilePath) : process.cwd();
-
-const getTstlDirectory = () => path.dirname(__dirname);
 
 export function resolvePlugin(
     kind: string,
@@ -57,19 +60,62 @@ export function resolvePlugin(
         return { error: diagnosticFactories.couldNotResolveFrom(kind, query, basedir) };
     }
 
-    const hasNoRequireHook = require.extensions[".ts"] === undefined;
-    if (hasNoRequireHook && (resolved.endsWith(".ts") || resolved.endsWith(".tsx"))) {
+    let commonjsModule: any;
+    if (resolved.endsWith(".ts") || resolved.endsWith(".tsx")) {
+        const temporaryPath = `${resolved}.tstl.cjs`;
+        const runtimeBridgePath = `${resolved}.tstl.runtime.cjs`;
+        const typescriptBridgePath = `${resolved}.tstl.typescript.cjs`;
+        const temporaryFiles = [temporaryPath, runtimeBridgePath, typescriptBridgePath];
+        const processing = new Set<string>();
+        (globalThis as any).__tstlPluginRuntime = pluginRuntime;
+        (globalThis as any).__tstlPluginTypescript = ts;
+        fs.writeFileSync(runtimeBridgePath, "module.exports = globalThis.__tstlPluginRuntime;\n", "utf8");
+        fs.writeFileSync(typescriptBridgePath, "module.exports = globalThis.__tstlPluginTypescript;\n", "utf8");
+        const transpilePluginModule = (sourcePath: string, outputPath: string): void => {
+            if (processing.has(sourcePath)) return;
+            processing.add(sourcePath);
+            const source = fs.readFileSync(sourcePath, "utf8");
+            const transpiled = ts.transpileModule(source, {
+                fileName: sourcePath,
+                compilerOptions: {
+                    module: ts.ModuleKind.CommonJS,
+                    target: ts.ScriptTarget.ES2020,
+                    esModuleInterop: true,
+                },
+            });
+            let output = transpiled.outputText
+                .replace(
+                    /require\(["'](?:\.\.\/)+src\/typescript["']\)/g,
+                    `require(${JSON.stringify(typescriptBridgePath)})`
+                )
+                .replace(/require\(["'](?:\.\.\/)+src["']\)/g, `require(${JSON.stringify(runtimeBridgePath)})`);
+            output = output.replace(/require\(["'](\.{1,2}\/[^"']+)["']\)/g, (match, specifier) => {
+                let dependency: string;
+                try {
+                    dependency = resolve.sync(specifier, {
+                        basedir: path.dirname(sourcePath),
+                        extensions: [".ts", ".tsx", ".js"],
+                    });
+                } catch {
+                    return match;
+                }
+                if (!dependency.endsWith(".ts") && !dependency.endsWith(".tsx")) return match;
+                const dependencyOutput = `${dependency}.tstl.cjs`;
+                if (!temporaryFiles.includes(dependencyOutput)) temporaryFiles.push(dependencyOutput);
+                transpilePluginModule(dependency, dependencyOutput);
+                return `require(${JSON.stringify(dependencyOutput)})`;
+            });
+            fs.writeFileSync(outputPath, output, "utf8");
+        };
+        transpilePluginModule(resolved, temporaryPath);
         try {
-            const tsNodePath = resolve.sync("ts-node", { basedir: getTstlDirectory() });
-            const tsNode: typeof import("ts-node") = require(tsNodePath);
-            tsNode.register({ transpileOnly: true });
-        } catch (err) {
-            if (!isModuleNotFoundError(err)) throw err;
-            return { error: diagnosticFactories.toLoadItShouldBeTranspiled(kind, query) };
+            commonjsModule = packageRequire(temporaryPath);
+        } finally {
+            for (const temporaryFile of temporaryFiles) fs.rmSync(temporaryFile, { force: true });
         }
+    } else {
+        commonjsModule = packageRequire(resolved);
     }
-
-    const commonjsModule = require(resolved);
     const factoryModule = commonjsModule.__esModule ? commonjsModule : { default: commonjsModule };
     const result = factoryModule[importName];
     if (result === undefined) {

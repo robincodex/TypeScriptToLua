@@ -1,15 +1,17 @@
-import * as ts from "typescript";
-import * as extensions from "../../utils/language-extensions";
+import * as ts from "../../../typescript";
 import {
+    ExtensionKind,
     getExtensionKindForNode,
     getIterableExtensionKindForNode,
     IterableExtensionKind,
 } from "../../utils/language-extensions";
 import { TransformationContext } from "../../context";
 import { findFirstNodeAbove, findFirstNonOuterParent } from "../../utils/typescript";
+import { asTypeArray } from "../../utils/typescript/types";
 
 const multiReturnExtensionName = "__tstlMultiReturn";
 export function isMultiReturnType(type: ts.Type): boolean {
+    if (!type || typeof (type as any).getProperty !== "function") return false;
     return type.getProperty(multiReturnExtensionName) !== undefined;
 }
 
@@ -17,7 +19,7 @@ export function canBeMultiReturnType(type: ts.Type): boolean {
     return (
         (type.flags & ts.TypeFlags.Any) !== 0 ||
         isMultiReturnType(type) ||
-        (type.isUnion() && type.types.some(t => canBeMultiReturnType(t)))
+        (type.isUnion() && asTypeArray(type.types).some(t => canBeMultiReturnType(t)))
     );
 }
 
@@ -32,14 +34,15 @@ export function returnsMultiType(context: TransformationContext, node: ts.CallEx
 }
 
 export function isMultiReturnCall(context: TransformationContext, expression: ts.Expression) {
-    return ts.isCallExpression(expression) && returnsMultiType(context, expression);
+    const unwrappedExpression = ts.skipOuterExpressions(expression);
+    return ts.isCallExpression(unwrappedExpression) && returnsMultiType(context, unwrappedExpression);
 }
 
 export function isMultiFunctionNode(context: TransformationContext, node: ts.Node): boolean {
     return (
         ts.isIdentifier(node) &&
         node.text === "$multi" &&
-        getExtensionKindForNode(context, node) === extensions.ExtensionKind.MultiFunction
+        getExtensionKindForNode(context, node) === ExtensionKind.MultiFunction
     );
 }
 

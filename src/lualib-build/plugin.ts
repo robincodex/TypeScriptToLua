@@ -1,5 +1,5 @@
 import { SourceNode } from "source-map";
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import * as tstl from "..";
 import * as path from "path";
 import {
@@ -63,12 +63,12 @@ class LuaLibPlugin implements tstl.Plugin {
 
         // Figure out the order required in the bundle by recursively resolving all dependency features
         const allFeatures = Object.values(LuaLibFeature) as LuaLibFeature[];
-        const luaTarget = options.luaTarget ?? tstl.LuaTarget.Universal;
+        const luaTarget = options.luaTarget ?? tstl.LuaTarget.LuaJIT;
         const orderedFeatures = resolveRecursiveLualibFeatures(allFeatures, luaTarget, emitHost, luaLibModuleInfo);
 
         // Concatenate lualib files into bundle with exports table and add lualib_bundle.lua to results
         let lualibBundle = orderedFeatures.map(f => exportedLualibFeatures.get(LuaLibFeature[f])).join("\n");
-        const exports = allFeatures.flatMap(feature => luaLibModuleInfo[feature].exports);
+        const exports = allFeatures.flatMap(feature => luaLibModuleInfo[feature]?.exports ?? []);
         lualibBundle += getLualibBundleReturn(exports);
         result.push({ fileName: "lualib_bundle.lua", code: lualibBundle });
 
@@ -155,14 +155,14 @@ class LuaLibPlugin implements tstl.Plugin {
         const result: Partial<LuaLibModulesInfo> = {};
         const diagnostics: ts.Diagnostic[] = [];
         for (const feature of Object.values(tstl.LuaLibFeature)) {
-            const exports = this.featureExports.get(feature);
-            if (!exports) {
+            const exportNames = this.featureExports.get(feature);
+            if (!exportNames) {
                 diagnostics.push(lualibDiagnostic(`Missing file for lualib feature: ${feature}`));
                 continue;
             }
             const dependencies = this.featureDependencies.get(feature);
             result[feature] = {
-                exports: Array.from(exports),
+                exports: Array.from(exportNames),
                 dependencies: dependencies ? Array.from(dependencies) : undefined,
             };
         }

@@ -3,7 +3,7 @@
         "outDir": "../../dist/lualib/universal",
         "target": "esnext",
         "lib": ["esnext"],
-        "types": ["lua-types/5.4"],
+        "types": ["lua-types/jit"],
         "skipLibCheck": true,
         "rootDirs": [".", "universal"],
 
@@ -12,6 +12,7 @@
     "tstl": {
         "luaLibImport": "none",
         "noHeader": true,
+        "luaTarget": "JIT",
         "luaPlugins": [{ "name": "../../dist/lualib-build/plugin.js" }]
     },
     "include": ["*.ts", "universal/**/*.ts", "declarations/**/*.ts", "../../language-extensions/index.d.ts"]

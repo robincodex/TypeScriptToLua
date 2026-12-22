@@ -1,5 +1,5 @@
 import { TransformationContext } from "../../context";
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { ExtensionKind, getExtensionKindForNode } from "../../utils/language-extensions";
 import * as lua from "../../../LuaAST";
 import { operatorExtensionTransformers } from "./operators";

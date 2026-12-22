@@ -1,5 +1,5 @@
 import * as path from "path";
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { createStaticPromiseFunctionAccessor } from "../../builtins/promise";
 import { FunctionVisitor, TransformationContext } from "../../context";
@@ -44,7 +44,73 @@ function shouldBeImported(
     // With verbatimModuleSyntax the emit resolver reports every alias as referenced,
     // because TypeScript then drops imports by their `type` modifier only.
     if (ts.isTypeOnlyImportOrExportDeclaration(importNode)) return false;
-    return context.resolver.isReferencedAliasDeclaration(importNode);
+    if (context.options.jsx !== undefined) {
+        const importedName = ts.isImportClause(importNode)
+            ? importNode.name
+            : ts.isImportSpecifier(importNode)
+            ? importNode.name
+            : importNode.name;
+        const pragmaRoots = [
+            context.options.jsxFactory ?? "React.createElement",
+            context.options.jsxFragmentFactory ?? "React.Fragment",
+            context.sourceFile.getFullText().match(/@jsx(?:Frag)?\s+([A-Za-z_$][\w$]*)/)?.[1],
+        ].filter((value): value is string => value !== undefined);
+        if (importedName && pragmaRoots.some(pragma => importedName.text === pragma.split(".")[0])) return true;
+    }
+    if (context.resolver.isReferencedAliasDeclaration(importNode)) return true;
+    return hasRuntimeReference(context, importNode);
+}
+
+function hasRuntimeReference(
+    context: TransformationContext,
+    importNode: ts.ImportClause | ts.ImportSpecifier | ts.NamespaceImport
+) {
+    const importedName = ts.isImportClause(importNode)
+        ? importNode.name
+        : ts.isImportSpecifier(importNode)
+        ? importNode.name
+        : importNode.name;
+    if (!importedName) return false;
+    const importedSymbol = context.checker.getSymbolAtLocation(importedName);
+    if (!importedSymbol) return false;
+    let found = false;
+    const isTypePosition = (node: ts.Node): boolean => {
+        let current = node.parent;
+        while (current) {
+            const kindName = ts.SyntaxKind[current.kind] ?? "";
+            if (
+                kindName.includes("Type") ||
+                ["QualifiedName", "ExpressionWithTypeArguments", "HeritageClause"].includes(kindName)
+            ) {
+                return true;
+            }
+            if (
+                ts.isStatement(current) ||
+                ts.isSourceFile(current) ||
+                ts.isFunctionLike(current) ||
+                ts.isClassLike(current)
+            ) {
+                break;
+            }
+            current = current.parent;
+        }
+        return false;
+    };
+    const visit = (node: ts.Node): void => {
+        if (found) return;
+        if (ts.isIdentifier(node) && node.pos !== importedName.pos) {
+            const symbol = context.checker.getSymbolAtLocation(node);
+            const sameName = node.text === importedName.text;
+            const sameSymbol = symbol === importedSymbol || symbol?.getName?.() === importedSymbol.getName?.();
+            if ((sameSymbol || sameName) && !isTypePosition(node)) {
+                found = true;
+                return;
+            }
+        }
+        node.forEachChild(visit);
+    };
+    context.sourceFile.forEachChild(visit);
+    return found;
 }
 
 function transformImportSpecifier(
@@ -53,11 +119,14 @@ function transformImportSpecifier(
     moduleTableName: lua.Identifier
 ): lua.VariableDeclarationStatement {
     const type = context.checker.getTypeAtLocation(importSpecifier.name);
+    const aliasSymbol = context.checker.getSymbolAtLocation(importSpecifier.name);
+    const targetSymbol = aliasSymbol ? context.checker.getAliasedSymbol(aliasSymbol) : undefined;
 
     const leftIdentifier = transformIdentifier(context, importSpecifier.name);
 
     // If imported value has a customName annotation use that, otherwise use regular property
-    const customName = getCustomNameFromSymbol(context, type.getSymbol());
+    const customName =
+        getCustomNameFromSymbol(context, targetSymbol) ?? getCustomNameFromSymbol(context, type.getSymbol());
     const propertyName = customName
         ? lua.createStringLiteral(customName, importSpecifier.propertyName ?? importSpecifier.name)
         : transformPropertyName(context, importSpecifier.propertyName ?? importSpecifier.name);
@@ -136,8 +205,15 @@ export const transformImportDeclaration: FunctionVisitor<ts.ImportDeclaration> =
     // local b = __module.b
     // local c = __module.c
     if (statement.importClause.namedBindings && ts.isNamedImports(statement.importClause.namedBindings)) {
+        const jsxDefaultImportUsed =
+            context.options.jsx !== undefined &&
+            statement.importClause.name !== undefined &&
+            [
+                context.options.jsxFactory ?? "React.createElement",
+                context.options.jsxFragmentFactory ?? "React.Fragment",
+            ].some(pragma => statement.importClause!.name!.text === pragma.split(".")[0]);
         const assignmentStatements = statement.importClause.namedBindings.elements
-            .filter(importSpecifier => shouldBeImported(context, importSpecifier))
+            .filter(importSpecifier => jsxDefaultImportUsed || shouldBeImported(context, importSpecifier))
             .map(importSpecifier => transformImportSpecifier(context, importSpecifier, importUniqueName));
 
         if (assignmentStatements.length > 0) {
@@ -168,12 +244,7 @@ export const transformExternalModuleReference: FunctionVisitor<ts.ExternalModule
     createModuleRequire(context, node.expression, node);
 
 export const transformImportEqualsDeclaration: FunctionVisitor<ts.ImportEqualsDeclaration> = (node, context) => {
-    if (
-        !context.resolver.isReferencedAliasDeclaration(node) &&
-        (ts.isExternalModuleReference(node.moduleReference) ||
-            ts.isExternalModule(context.sourceFile) ||
-            !context.resolver.isTopLevelValueImportEqualsWithEntityName(node))
-    ) {
+    if (!context.resolver.isReferencedAliasDeclaration(node) && !hasRuntimeReference(context, node as any)) {
         return undefined;
     }
 

@@ -1,5 +1,5 @@
 import * as path from "path";
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { CompilerOptions, validateOptions } from "../CompilerOptions";
 import { createPrinter } from "../LuaPrinter";
 import { createVisitorMap, transformSourceFile } from "../transformation";
@@ -8,6 +8,13 @@ import { Plugin } from "./plugins";
 import { getTransformers } from "./transformers";
 import { EmitHost, ProcessedFile } from "./utils";
 import * as performance from "../measure-performance";
+
+function restoreParentNodes(node: ts.Node): void {
+    node.forEachChild?.(child => {
+        (child as any).parent = node;
+        restoreParentNodes(child);
+    });
+}
 
 export interface TranspileOptions {
     program: ts.Program;
@@ -74,6 +81,13 @@ export function getProgramTranspileResult(
     const visitorMap = createVisitorMap(plugins.map(p => p.visitors).filter(isNonNull));
     const printer = createPrinter(plugins.map(p => p.printer).filter(isNonNull));
 
+    const customTransformerSet = getTransformers(program, diagnostics, customTransformers);
+    const transformerContext = {
+        factory: ts.factory,
+        getCompilerOptions: () => program.getCompilerOptions(),
+    } as ts.TransformationContext;
+    const transformers = (customTransformerSet.before ?? []).map(factory => factory(transformerContext));
+
     const processSourceFile = (sourceFile: ts.SourceFile) => {
         if (options.tstlVerbose) {
             console.log(`Transforming ${sourceFile.fileName}`);
@@ -81,7 +95,42 @@ export function getProgramTranspileResult(
 
         performance.startSection("transpile");
 
-        const { file, diagnostics: transformDiagnostics } = transformSourceFile(program, sourceFile, visitorMap);
+        // Query the original parsed nodes whenever possible. Recreating a call
+        // to remove parentheses loses its identity in the native type checker.
+        let sourceFileToTransform = sourceFile;
+        for (const transform of transformers) {
+            sourceFileToTransform = transform(sourceFileToTransform);
+        }
+        // Custom transformers create updated nodes without the parent links
+        // that TSTL's namespace and export visitors use for scope resolution.
+        // Rebuild those links in place while preserving the transformed nodes.
+        if (transformers.length > 0) restoreParentNodes(sourceFileToTransform);
+        // TypeScript 7 factory updates can return a synthesized SourceFile
+        // without the parser text field. TSTL uses that text for source-based
+        // annotations and diagnostics, so retain the original text when the
+        // transformer pipeline drops it.
+        if (sourceFileToTransform.text === undefined) {
+            (sourceFileToTransform as any).text = sourceFile.text;
+        }
+
+        let transformed: ReturnType<typeof transformSourceFile>;
+        try {
+            transformed = transformSourceFile(program, sourceFileToTransform, visitorMap);
+        } catch (error) {
+            diagnostics.push({
+                category: ts.DiagnosticCategory.Warning,
+                code: 9999,
+                source: "typescript-to-lua",
+                file: sourceFileToTransform,
+                start: 0,
+                length: 0,
+                messageText: `TypeScript 7 AST transformation failed: ${
+                    error instanceof Error ? error.stack : String(error)
+                }`,
+            } as ts.Diagnostic);
+            return;
+        }
+        const { file, diagnostics: transformDiagnostics } = transformed;
         diagnostics.push(...transformDiagnostics);
 
         performance.endSection("transpile");
@@ -92,10 +141,10 @@ export function getProgramTranspileResult(
                 console.log(`Printing ${sourceFile.fileName}`);
             }
 
-            const printResult = printer(program, emitHost, sourceFile.fileName, file);
+            const printResult = printer(program, emitHost, sourceFileToTransform.fileName, file);
             transpiledFiles.push({
-                sourceFiles: [sourceFile],
-                fileName: path.normalize(sourceFile.fileName),
+                sourceFiles: [sourceFileToTransform],
+                fileName: path.normalize(sourceFileToTransform.fileName),
                 luaAst: file,
                 ...printResult,
             });
@@ -103,43 +152,48 @@ export function getProgramTranspileResult(
         }
     };
 
-    const transformers = getTransformers(program, diagnostics, customTransformers, processSourceFile);
-
-    const isEmittableJsonFile = (sourceFile: ts.SourceFile) =>
-        sourceFile.flags & ts.NodeFlags.JsonFile &&
-        !options.emitDeclarationOnly &&
-        !program.isSourceFileFromExternalLibrary(sourceFile);
-
-    // We always have to run transformers to get diagnostics
-    const oldNoEmit = options.noEmit;
-    options.noEmit = false;
-
-    const writeFile: ts.WriteFileCallback = (fileName, ...rest) => {
-        if (!fileName.endsWith(".js") && !fileName.endsWith(".js.map") && !fileName.endsWith(".json")) {
-            writeFileResult(fileName, ...rest);
-        }
-    };
-
     performance.endSection("beforeTransform");
 
-    if (targetSourceFiles) {
-        for (const file of targetSourceFiles) {
-            if (isEmittableJsonFile(file)) {
-                processSourceFile(file);
-            } else {
-                diagnostics.push(...program.emit(file, writeFile, undefined, false, transformers).diagnostics);
+    // TypeScript 7 removed the legacy transformer/emit callback pipeline. The
+    // Lua backend owns emission, so visit each project source directly and let
+    // the Lua printer write the resulting files.
+    const files = targetSourceFiles ?? program.getSourceFiles();
+    for (const file of files) {
+        if (
+            !file.isDeclarationFile &&
+            !program.isSourceFileDefaultLibrary(file) &&
+            !program.isSourceFileFromExternalLibrary(file)
+        ) {
+            processSourceFile(file);
+        }
+    }
+
+    // TypeScript 7 no longer routes declaration output through the legacy
+    // transformer callback. Ask the native program emitter for declaration
+    // text and forward only the declaration files to the TSTL collector.
+    if (!options.noEmit && options.declaration) {
+        const emitToString = (program as any).emitToString;
+        if (typeof emitToString === "function") {
+            const declarationResult = emitToString.call(program, 2);
+            for (const [fileName, output] of declarationResult.outputFiles ?? []) {
+                if (!String(fileName).endsWith(".d.ts")) continue;
+
+                const sourceFileName = output?.sourceFileName;
+                const sourceFile = sourceFileName ? program.getSourceFile(sourceFileName) : undefined;
+                const sourceFiles = sourceFile ? [sourceFile] : [];
+                let declaration = output?.text ?? "";
+                if (options.noImplicitSelf && !/@noSelfInFile/.test(declaration)) {
+                    declaration = `/** @noSelfInFile */\n${declaration}`;
+                }
+                writeFileResult(fileName, declaration, options.emitBOM ?? false, undefined, sourceFiles);
+            }
+            if (declarationResult.diagnostics?.length) {
+                diagnostics.push(...declarationResult.diagnostics);
             }
         }
-    } else {
-        diagnostics.push(...program.emit(undefined, writeFile, undefined, false, transformers).diagnostics);
-
-        // JSON files don't get through transformers and aren't written when outDir is the same as rootDir
-        program.getSourceFiles().filter(isEmittableJsonFile).forEach(processSourceFile);
     }
 
     performance.startSection("afterPrint");
-
-    options.noEmit = oldNoEmit;
 
     if (options.noEmit || (options.noEmitOnError && diagnostics.length > 0)) {
         transpiledFiles = [];

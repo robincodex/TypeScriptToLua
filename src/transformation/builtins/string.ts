@@ -1,11 +1,35 @@
-import * as ts from "typescript";
-import { LuaTarget } from "../../CompilerOptions";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { unsupportedProperty } from "../utils/diagnostics";
 import { addToNumericExpression, createNaN, getNumberLiteralValue, wrapInTable } from "../utils/lua-ast";
 import { LuaLibFeature, transformLuaLibFunction } from "../utils/lualib";
 import { transformArguments, transformCallAndArguments } from "../visitors/call";
+import { ContextType, getFunctionContextType } from "../utils/function-context";
+
+function adaptStringReplacer(
+    context: TransformationContext,
+    node: ts.CallExpression,
+    parameters: lua.Expression[],
+    replacerIndex: number
+): void {
+    const replacer = node.arguments[replacerIndex];
+    if (!replacer || !parameters[replacerIndex]) return;
+    const replacerType = context.checker.getTypeAtLocation(replacer);
+    if (getFunctionContextType(context, replacerType) !== ContextType.NonVoid) return;
+
+    const forwardedCall = lua.createCallExpression(parameters[replacerIndex], [
+        lua.createNilLiteral(node),
+        lua.createDotsLiteral(node),
+    ]);
+    parameters[replacerIndex] = lua.createFunctionExpression(
+        lua.createBlock([lua.createReturnStatement([forwardedCall], node)], node),
+        [],
+        lua.createDotsLiteral(node),
+        lua.NodeFlags.None,
+        node
+    );
+}
 
 function createStringCall(methodName: string, tsOriginal: ts.Node, ...params: lua.Expression[]): lua.CallExpression {
     const stringIdentifier = lua.createIdentifier("string");
@@ -23,6 +47,9 @@ export function transformStringPrototypeCall(
 ): lua.Expression | undefined {
     const signature = context.checker.getResolvedSignature(node);
     const [caller, params] = transformCallAndArguments(context, calledMethod.expression, node.arguments, signature);
+    if (calledMethod.name.text === "replace" || calledMethod.name.text === "replaceAll") {
+        adaptStringReplacer(context, node, params, 1);
+    }
 
     const expressionName = calledMethod.name.text;
     switch (expressionName) {
@@ -187,15 +214,7 @@ export function transformStringProperty(
     switch (node.name.text) {
         case "length":
             const expression = context.transformExpression(node.expression);
-            if (context.luaTarget === LuaTarget.Lua50) {
-                const stringLen = lua.createTableIndexExpression(
-                    lua.createIdentifier("string"),
-                    lua.createStringLiteral("len")
-                );
-                return lua.createCallExpression(stringLen, [expression], node);
-            } else {
-                return lua.createUnaryExpression(expression, lua.SyntaxKind.LengthOperator, node);
-            }
+            return lua.createUnaryExpression(expression, lua.SyntaxKind.LengthOperator, node);
         default:
             context.diagnostics.push(unsupportedProperty(node.name, "string", node.name.text));
     }

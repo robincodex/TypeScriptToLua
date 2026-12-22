@@ -1,0 +1,707 @@
+/* TypeScript 7 compatibility facade. The public compiler API is now exposed
+ * through the synchronous API and AST modules instead of the legacy root
+ * namespace. Keeping the small facade here lets the transpiler use one
+ * compiler session while its own AST visitors migrate incrementally. */
+import * as fs from "fs";
+import * as path from "path";
+import * as ts7 from "typescript/sync";
+import { TypeFlags } from "typescript/sync";
+import * as ast from "typescript/ast";
+import * as factoryModule from "typescript/ast/factory";
+import * as guards from "typescript/ast/is";
+import * as astUtils from "typescript/ast/utils";
+import { SyntaxKind, ScriptTarget as AstScriptTarget } from "typescript/ast";
+
+export * from "typescript/sync";
+export * from "typescript/ast";
+export * from "typescript/ast/factory";
+export * from "typescript/ast/is";
+export * from "typescript/ast/utils";
+export { SyntaxKind, AstScriptTarget as ScriptTarget };
+
+// TypeScript 7 exposes compiler option enum types through declarations while
+// keeping the runtime values internal. Plugin loading still needs the stable
+// numeric module values when transpiling a TypeScript plugin to CommonJS.
+export const ModuleKind = {
+    None: 0,
+    CommonJS: 1,
+    AMD: 2,
+    UMD: 3,
+    System: 4,
+    ES2015: 5,
+    ES2020: 6,
+    ES2022: 7,
+    ESNext: 99,
+    Node16: 100,
+    NodeNext: 199,
+    Preserve: 1000,
+} as const;
+
+const api = new ts7.API();
+
+export const factory = {
+    ...factoryModule,
+    createParameterDeclaration: (...args: any[]) =>
+        args.length === 3
+            ? factoryModule.createParameterDeclaration(args[0], args[1], args[2], undefined, undefined, undefined)
+            : factoryModule.createParameterDeclaration(...args),
+    createConstructorDeclaration: (...args: any[]) =>
+        args.length === 3
+            ? factoryModule.createConstructorDeclaration(args[0], undefined, args[1], undefined, args[2])
+            : factoryModule.createConstructorDeclaration(...args),
+    createPropertyAssignment: (...args: any[]) =>
+        args.length === 2
+            ? factoryModule.createPropertyAssignment(
+                  undefined,
+                  typeof args[0] === "string" ? factoryModule.createIdentifier(args[0]) : args[0],
+                  undefined,
+                  undefined,
+                  args[1]
+              )
+            : factoryModule.createPropertyAssignment(...args),
+    createCallExpression: (...args: any[]) =>
+        args.length === 3
+            ? factoryModule.createCallExpression(args[0], undefined, args[1], args[2], undefined)
+            : factoryModule.createCallExpression(...args),
+    createPropertyAccessExpression: (...args: any[]) =>
+        args.length === 2
+            ? factoryModule.createPropertyAccessExpression(args[0], undefined, args[1], undefined)
+            : factoryModule.createPropertyAccessExpression(...args),
+    createElementAccessExpression: (...args: any[]) =>
+        args.length === 2
+            ? factoryModule.createElementAccessExpression(args[0], undefined, args[1], undefined)
+            : factoryModule.createElementAccessExpression(...args),
+    updateCallExpression: (...args: any[]) =>
+        args.length === 4
+            ? factoryModule.updateCallExpression(args[0], args[1], undefined, args[2], args[3])
+            : factoryModule.updateCallExpression(...args),
+    updatePropertyAccessExpression: (...args: any[]) =>
+        args.length === 3
+            ? factoryModule.updatePropertyAccessExpression(args[0], args[1], undefined, args[2])
+            : factoryModule.updatePropertyAccessExpression(...args),
+    updateElementAccessExpression: (...args: any[]) =>
+        args.length === 3
+            ? factoryModule.updateElementAccessExpression(args[0], args[1], undefined, args[2])
+            : factoryModule.updateElementAccessExpression(...args),
+    updateSourceFile: (...args: any[]) =>
+        args.length === 2
+            ? factoryModule.updateSourceFile(args[0], args[1], args[0].endOfFileToken)
+            : factoryModule.updateSourceFile(...args),
+    createNull: () => factoryModule.createToken(SyntaxKind.NullKeyword),
+    createTrue: () => factoryModule.createToken(SyntaxKind.TrueKeyword),
+    createFalse: () => factoryModule.createToken(SyntaxKind.FalseKeyword),
+    createThis: () => factoryModule.createToken(SyntaxKind.ThisKeyword),
+    createSuper: () => factoryModule.createToken(SyntaxKind.SuperKeyword),
+};
+
+// Removed from the TypeScript 7 guard module, while the transformer still
+// needs the legacy aggregate predicate.
+export const isClassLike = (node: any): boolean =>
+    node?.kind === SyntaxKind.ClassDeclaration || node?.kind === SyntaxKind.ClassExpression;
+export const sys = {
+    useCaseSensitiveFileNames: true,
+    newLine: "\n",
+    args: process.argv.slice(2),
+    write: (s: string) => process.stdout.write(s),
+    readFile: (fileName: string) => {
+        try {
+            return fs.readFileSync(fileName, "utf8");
+        } catch {
+            return undefined;
+        }
+    },
+    writeFile: (fileName: string, data: string) => fs.writeFileSync(fileName, data),
+    fileExists: (fileName: string) => fs.existsSync(fileName),
+    directoryExists: (directoryName: string) =>
+        fs.existsSync(directoryName) && fs.statSync(directoryName).isDirectory(),
+    getCurrentDirectory: () => process.cwd(),
+    getDirectories: (directoryName: string) =>
+        fs.readdirSync(directoryName).filter(name => fs.statSync(path.join(directoryName, name)).isDirectory()),
+    resolvePath: path.resolve,
+    createDirectory: (directoryName: string) => fs.mkdirSync(directoryName, { recursive: true }),
+    exit: (exitCode: number) => (process.exitCode = exitCode),
+};
+export const ExitStatus = {
+    Success: 0,
+    DiagnosticsPresent_OutputsSkipped: 1,
+    DiagnosticsPresent_OutputsGenerated: 2,
+    InvalidCommandLine: 4,
+} as const;
+
+export function createSourceFile(fileName: string, sourceText: string, options: any = {}): any {
+    return api.createSourceFile(fileName, sourceText, {
+        languageVersion: options.languageVersion ?? AstScriptTarget.Latest,
+        impliedNodeFormat: options.impliedNodeFormat,
+        setExternalModuleIndicator: true,
+    }).sourceFile;
+}
+
+export function createProgram(rootNames: readonly string[], options: any = {}, host?: any): any {
+    if (!Array.isArray(rootNames)) {
+        const request = rootNames as any;
+        return createProgram(request.rootNames ?? [], request.options ?? {}, request.host);
+    }
+    const normalizedOptions = { ...options };
+    if (options.configFilePath) {
+        const configDirectory = path.dirname(path.resolve(options.configFilePath));
+        for (const name of ["outDir", "rootDir", "baseUrl"]) {
+            if (typeof options[name] === "string" && !path.isAbsolute(options[name])) {
+                normalizedOptions[name] = path.resolve(configDirectory, options[name]);
+            }
+        }
+    }
+    const program: any = api.createProgram(rootNames, normalizedOptions, host ? { ...host } : undefined);
+    // The TypeScript 7 program keeps only native compiler options. Preserve
+    // TypeScriptToLua's custom options for the transpiler and plugin pipeline.
+    const customOptionNames = [
+        "buildMode",
+        "extension",
+        "luaBundle",
+        "luaBundleEntry",
+        "luaTarget",
+        "luaLibImport",
+        "luaPlugins",
+        "noImplicitGlobalVariables",
+        "noImplicitSelf",
+        "noHeader",
+        "noResolvePaths",
+        "sourceMapTraceback",
+        "tstlVerbose",
+        "lua51AllowTryCatchInAsyncAwait",
+        "measurePerformance",
+        "configFilePath",
+        // TypeScript 7 does not retain plugin transformer descriptors in the
+        // native compiler options object. They are consumed by the TSTL
+        // pipeline after program creation, so keep them on the compatibility
+        // facade as well.
+        "plugins",
+    ];
+    const nativeCompilerOptions = program.getCompilerOptions?.() ?? {};
+    const compilerOptions = { ...nativeCompilerOptions };
+    if (compilerOptions) {
+        for (const name of customOptionNames) {
+            if (options[name] !== undefined) compilerOptions[name] = options[name];
+        }
+        program.getCompilerOptions = () => compilerOptions;
+    }
+    const checker: any = program.project.checker;
+    const seen = new WeakMap<object, any>();
+    const adapt = (value: any): any => {
+        if (!value || typeof value !== "object") return value;
+        if (Array.isArray(value)) return value.map(adapt);
+        if (value instanceof Map) {
+            return new Map(Array.from(value.entries(), ([key, item]) => [key, adapt(item)]));
+        }
+        // TypeScript 7 returns lightweight NodeHandle objects from symbol
+        // declarations. Resolve them before exposing the legacy Node shape.
+        if (typeof value.resolve === "function") {
+            const ownerFile =
+                value.fileOwner?.record?.file ??
+                (value.fileOwner && typeof value.fetchOwnerFile === "function"
+                    ? value.fetchOwnerFile(value.fileOwner)
+                    : undefined);
+            const resolved =
+                ownerFile && typeof value.resolveInFile === "function"
+                    ? value.resolveInFile(ownerFile)
+                    : value.resolve();
+            if (resolved && resolved !== value) return adapt(resolved);
+        }
+        const existing = seen.get(value);
+        if (existing) return existing;
+
+        const proxy = new Proxy(value, {
+            get(target, property, receiver) {
+                const name = String(property);
+                const call = (method: string, ...args: any[]) => {
+                    const fn = target[method];
+                    return typeof fn === "function" ? adapt(fn.apply(target, args)) : undefined;
+                };
+                try {
+                    switch (name) {
+                        case "types":
+                            return call("getTypes") ?? [];
+                        case "baseTypes":
+                            return call("getBaseTypes");
+                        case "typeParameters":
+                            return call("getTypeParameters") ?? [];
+                        case "typeArguments":
+                            return call("getAliasTypeArguments") ?? call("getTypeArguments") ?? [];
+                        case "symbol":
+                            return call("getSymbol");
+                        case "properties":
+                            return call("getProperties") ?? [];
+                        case "callSignatures":
+                            return call("getCallSignatures") ?? [];
+                        case "constructSignatures":
+                            return call("getConstructSignatures") ?? [];
+                        case "parameters":
+                            return call("getParameters") ?? [];
+                        case "returnType":
+                            return call("getReturnType");
+                        case "members": {
+                            const members = call("getMembers");
+                            return members instanceof Map ? members : members ? new Map(members) : undefined;
+                        }
+                        case "exports": {
+                            const exports = call("getExports");
+                            return exports instanceof Map ? exports : exports ? new Map(exports) : undefined;
+                        }
+                        case "parent":
+                            return call("getParent");
+                        case "valueDeclaration":
+                            return adapt(target.valueDeclaration);
+                        case "isUnion":
+                            return () => !!target.isUnionType?.();
+                        case "isIntersection":
+                            return () => !!target.isIntersectionType?.();
+                        case "isUnionOrIntersection":
+                            return () => !!(target.isUnionType?.() || target.isIntersectionType?.());
+                        case "isTypeParameter":
+                            return () => !!target.isTypeParameter?.();
+                        case "isLiteral":
+                            return () => !!target.isLiteralType?.();
+                        case "isStringLiteral":
+                            return () => !!target.isStringLiteralType?.();
+                        case "isNumberLiteral":
+                            return () => !!target.isNumberLiteralType?.();
+                        case "isBooleanLiteral":
+                            return () => !!target.isBooleanLiteralType?.();
+                        case "getDeclarations":
+                            return () => adapt(target.declarations ?? []);
+                        case "getDeclaration":
+                            return () => {
+                                const declaration = adapt(
+                                    target.declaration ??
+                                        (typeof target.getDeclaration === "function"
+                                            ? target.getDeclaration()
+                                            : undefined)
+                                );
+                                const thisParameter = target.thisParameter ?? target.getThisParameter?.();
+                                if (
+                                    declaration &&
+                                    thisParameter &&
+                                    (!declaration.parameters || declaration.parameters.length === 0)
+                                ) {
+                                    const thisSymbol = adapt(thisParameter);
+                                    const thisDeclaration = thisSymbol?.getDeclarations?.()?.[0];
+                                    if (thisDeclaration) {
+                                        return new Proxy(declaration, {
+                                            get(declarationTarget, declarationProperty, declarationReceiver) {
+                                                if (declarationProperty === "parameters") {
+                                                    return [thisDeclaration, ...(declarationTarget.parameters ?? [])];
+                                                }
+                                                return Reflect.get(
+                                                    declarationTarget,
+                                                    declarationProperty,
+                                                    declarationReceiver
+                                                );
+                                            },
+                                        });
+                                    }
+                                }
+                                return declaration;
+                            };
+                        case "getName":
+                            return () => target.name;
+                        case "getFlags":
+                            return () => target.flags;
+                        case "getValueDeclaration":
+                            return () => adapt(target.valueDeclaration);
+                        case "getSymbol":
+                            return () => adapt(target.symbol ?? target.getSymbol?.());
+                        case "getAliasSymbol":
+                            return () => adapt(target.aliasSymbol ?? target.getAliasSymbol?.());
+                        case "getSourceFile":
+                            return (...args: any[]) => {
+                                if (typeof target.getSourceFile === "function")
+                                    return adapt(target.getSourceFile(...args));
+                                if (typeof target.resolve === "function")
+                                    return adapt(target.resolve(...args)?.getSourceFile?.());
+                                return adapt(target.sourceFile);
+                            };
+                        case "getStart":
+                            return (...args: any[]) => target.getStart?.(...args);
+                        case "getFullStart":
+                            return () => target.fullStart ?? target.pos;
+                        case "getEnd":
+                            return () => target.end;
+                        case "getWidth":
+                            return () => target.width;
+                        case "getText":
+                            return (...args: any[]) => target.text ?? target.getText?.(...args);
+                        case "getJsDocTags":
+                            return (...args: any[]) => adapt(target.getJsDocTags?.(checker, ...args) ?? []);
+                        case "getDocumentationComment":
+                            return (...args: any[]) => adapt(target.getDocumentationComment?.(checker, ...args) ?? "");
+                    }
+                    const result = Reflect.get(target, property, target);
+                    if (typeof result === "function") {
+                        return (...args: any[]) => adapt(result.apply(target, args));
+                    }
+                    return adapt(result);
+                } catch {
+                    return undefined;
+                }
+            },
+        });
+        seen.set(value, proxy);
+        return proxy;
+    };
+    const checkerProxy = new Proxy(checker, {
+        get(target, property, receiver) {
+            if (property === "getElementTypeOfArrayType") {
+                return (type: any) => {
+                    const args = typeof target.getTypeArguments === "function" ? target.getTypeArguments(type) : [];
+                    return args?.[0];
+                };
+            }
+            const value = Reflect.get(target, property, receiver);
+            if (typeof value !== "function") return value;
+            return (...args: any[]) => {
+                try {
+                    return adapt(value.apply(target, args));
+                } catch (error) {
+                    // Some TS7 checker endpoints reject synthesized nodes. The
+                    // Lua transform treats unresolved symbols/types as unknown.
+                    const name = String(property);
+                    if (name.includes("Symbol")) return undefined;
+                    if (name.includes("Signature")) return undefined;
+                    if (name.includes("Type"))
+                        return adapt({
+                            flags: TypeFlags.Any,
+                            isLiteral: () => false,
+                            isUnion: () => false,
+                            isIntersection: () => false,
+                            isTypeParameter: () => false,
+                            getCallSignatures: () => [],
+                            getConstructSignatures: () => [],
+                            getProperties: () => [],
+                            getBaseTypes: () => undefined,
+                        });
+                    return undefined;
+                }
+            };
+        },
+    });
+    program.getTypeChecker ??= () => checkerProxy;
+    program.getSourceFiles ??= () =>
+        program
+            .getSourceFileNames()
+            .map((name: string) => program.getSourceFile(name))
+            .filter(Boolean);
+    program.getCommonSourceDirectory ??= () => {
+        const names = program.getRootFileNames();
+        return names.length ? path.dirname(names[0]) + path.sep : process.cwd() + path.sep;
+    };
+    program.getOptionsDiagnostics ??= () => [];
+    program.getGlobalDiagnostics ??= () => program.getGlobalDiagnostics?.() ?? [];
+    return program;
+}
+
+export function getPreEmitDiagnostics(program: any): any[] {
+    return [
+        ...(program.getOptionsDiagnostics?.() ?? []),
+        ...(program.getGlobalDiagnostics?.() ?? []),
+        ...(program.getSyntacticDiagnostics?.() ?? []),
+        ...(program.getSemanticDiagnostics?.() ?? []),
+    ];
+}
+export const getConfigFileParsingDiagnostics = (parsed: any) => parsed.errors ?? [];
+
+export function sortAndDeduplicateDiagnostics(diagnostics: readonly any[]): any[] {
+    const seen = new Set<string>();
+    return diagnostics.filter(diagnostic => {
+        const key = `${diagnostic.file?.fileName ?? ""}:${diagnostic.start ?? ""}:${diagnostic.code}`;
+        if (seen.has(key)) return false;
+        seen.add(key);
+        return true;
+    });
+}
+
+export function parseJsonSourceFileConfigFileContent(
+    config: any,
+    _system: any,
+    configRootDir: string,
+    optionsToExtend?: any,
+    configFileName?: string
+): any {
+    const sourceConfigFileName = configFileName ?? config?.fileName;
+    const parseOptions = sourceConfigFileName
+        ? { configFileName: path.resolve(sourceConfigFileName) }
+        : { configDirectory: configRootDir };
+    const parsed = api.parseJsonConfigFileContent(config?.config ?? config, parseOptions);
+    parsed.options = { ...parsed.options, ...(optionsToExtend ?? {}), configFilePath: configFileName };
+    return parsed;
+}
+
+export function readJsonConfigFile(
+    fileName: string,
+    readFile: (fileName: string) => string | undefined = sys.readFile
+): any {
+    const text = readFile(fileName);
+    return text === undefined ? { config: {}, fileName } : { ...api.readConfigFile(fileName), fileName };
+}
+
+export function parseJsonConfigFileContent(
+    config: any,
+    options: any,
+    host?: any,
+    extendedOptions?: any,
+    configFileName?: string
+): any {
+    return parseJsonSourceFileConfigFileContent(
+        config,
+        host ?? sys,
+        options.configDirectory ?? process.cwd(),
+        extendedOptions,
+        configFileName
+    );
+}
+
+export function parseConfigFileTextToJson(_fileName: string, jsonText: string): any {
+    return api.parseConfigFileTextToJson(_fileName, jsonText);
+}
+
+export function parseCommandLine(commandLine: readonly string[]): any {
+    return api.parseCommandLine(commandLine);
+}
+
+export function transpileModule(input: string, options: any = {}): any {
+    return api.transpileModule(input, {
+        compilerOptions: options.compilerOptions ?? options,
+        fileName: options.fileName,
+        reportDiagnostics: options.reportDiagnostics,
+    });
+}
+
+export const pathIsAbsolute = (fileName: string) => path.isAbsolute(fileName);
+export const pathIsRelative = (fileName: string) => !path.isAbsolute(fileName);
+export const getParseTreeNode = (node: any) => node;
+export const getModifiers = (node: any) => node.modifiers;
+export const getDecorators = (node: any) =>
+    node.decorators ?? node.modifiers?.filter((modifier: any) => modifier.kind === SyntaxKind.Decorator);
+export const canHaveDecorators = (node: any) => (getDecorators(node)?.length ?? 0) > 0;
+export const getCombinedModifierFlags = (node: any) => {
+    if (!node) return 0;
+    if (typeof node.modifierFlags === "number") return node.modifierFlags;
+    let flags = 0;
+    for (const modifier of node.modifiers ?? []) {
+        switch (modifier.kind) {
+            case SyntaxKind.PublicKeyword:
+                flags |= ts7.ModifierFlags.Public;
+                break;
+            case SyntaxKind.PrivateKeyword:
+                flags |= ts7.ModifierFlags.Private;
+                break;
+            case SyntaxKind.ProtectedKeyword:
+                flags |= ts7.ModifierFlags.Protected;
+                break;
+            case SyntaxKind.ReadonlyKeyword:
+                flags |= ts7.ModifierFlags.Readonly;
+                break;
+            case SyntaxKind.OverrideKeyword:
+                flags |= ts7.ModifierFlags.Override;
+                break;
+            case SyntaxKind.ExportKeyword:
+                flags |= ts7.ModifierFlags.Export;
+                break;
+            case SyntaxKind.AbstractKeyword:
+                flags |= ts7.ModifierFlags.Abstract;
+                break;
+            case SyntaxKind.DeclareKeyword:
+                flags |= ts7.ModifierFlags.Ambient;
+                break;
+            case SyntaxKind.StaticKeyword:
+                flags |= ts7.ModifierFlags.Static;
+                break;
+            case SyntaxKind.AsyncKeyword:
+                flags |= ts7.ModifierFlags.Async;
+                break;
+            case SyntaxKind.DefaultKeyword:
+                flags |= ts7.ModifierFlags.Default;
+                break;
+            case SyntaxKind.ConstKeyword:
+                flags |= ts7.ModifierFlags.Const;
+                break;
+            case SyntaxKind.InKeyword:
+                flags |= ts7.ModifierFlags.In;
+                break;
+            case SyntaxKind.OutKeyword:
+                flags |= ts7.ModifierFlags.Out;
+                break;
+        }
+    }
+    return flags;
+};
+export const OuterExpressionKinds = { Assertions: 1, PartiallyEmittedExpressions: 2, Parentheses: 4, All: 7 } as const;
+export const skipOuterExpressions = (node: any, kinds: number = OuterExpressionKinds.All) => {
+    let current = node;
+    while (current) {
+        const kind = current.kind;
+        const isAssertion =
+            kind === SyntaxKind.AsExpression ||
+            kind === SyntaxKind.TypeAssertionExpression ||
+            kind === SyntaxKind.SatisfiesExpression ||
+            kind === SyntaxKind.NonNullExpression;
+        const isParenthesized = kind === SyntaxKind.ParenthesizedExpression;
+        if (
+            (isAssertion && (kinds & OuterExpressionKinds.Assertions) !== 0) ||
+            (isParenthesized && (kinds & OuterExpressionKinds.Parentheses) !== 0)
+        ) {
+            current = current.expression;
+            continue;
+        }
+        break;
+    }
+    return current;
+};
+export const isOuterExpression = (_node: any) => false;
+export const setParent = (node: any) => node;
+const originalNodes = new WeakMap<object, any>();
+export const setOriginalNode = (node: any, original: any) => {
+    if (node && original) originalNodes.set(node, original);
+    return node;
+};
+export const getOriginalNode = (node: any) => {
+    let current = node;
+    const seen = new Set<any>();
+    while (current && !seen.has(current) && originalNodes.has(current)) {
+        seen.add(current);
+        current = originalNodes.get(current);
+    }
+    return current;
+};
+export const addSyntheticLeadingComment = () => undefined;
+export const getAllJSDocTags = (node: any) => node.jsDoc?.flatMap((doc: any) => doc.tags ?? []) ?? [];
+export const isBundle = () => false;
+const kindGuard = (name: string) => (node: any) => node?.kind === (SyntaxKind as any)[name];
+export const isMethodSignature = kindGuard("MethodSignature");
+export const isPropertySignature = kindGuard("PropertySignature");
+export const isPropertyDeclaration = kindGuard("PropertyDeclaration");
+export const isParameter = kindGuard("Parameter");
+export const isConstructSignatureDeclaration = kindGuard("ConstructSignature");
+export const isCallSignatureDeclaration = kindGuard("CallSignature");
+export const isConstructorDeclaration = kindGuard("Constructor");
+export const isIndexSignatureDeclaration = kindGuard("IndexSignature");
+export const isImportEqualsDeclaration = kindGuard("ImportEqualsDeclaration");
+export const isSourceFile = kindGuard("SourceFile");
+export const isModuleDeclaration = kindGuard("ModuleDeclaration");
+export const isAccessor = (node: any) => node?.kind === SyntaxKind.GetAccessor || node?.kind === SyntaxKind.SetAccessor;
+export const isGetAccessor = (node: any) => node?.kind === SyntaxKind.GetAccessor;
+export const isSetAccessor = (node: any) => node?.kind === SyntaxKind.SetAccessor;
+export const isClassDeclaration = kindGuard("ClassDeclaration");
+export const isClassExpression = kindGuard("ClassExpression");
+export const isInterfaceDeclaration = kindGuard("InterfaceDeclaration");
+export const isTypeParameterDeclaration = kindGuard("TypeParameter");
+export const nodeNextJsonConfigResolver = () => ({ resolvedModule: undefined });
+
+export type System = typeof sys;
+export type DiagnosticReporter = (diagnostic: any) => void;
+
+export function findConfigFile(searchPath: string, fileExists = sys.fileExists): string | undefined {
+    let current = path.resolve(searchPath);
+    while (true) {
+        const candidate = path.join(current, "tsconfig.json");
+        if (fileExists(candidate)) return candidate;
+        const parent = path.dirname(current);
+        if (parent === current) return undefined;
+        current = parent;
+    }
+}
+
+export const getDefaultLibFileName = () => "lib.d.ts";
+export const getLineAndCharacterOfPosition = (sourceFile: any, position: number) => {
+    if (typeof sourceFile?.getLineAndCharacterOfPosition === "function") {
+        return sourceFile.getLineAndCharacterOfPosition(position);
+    }
+    const text = sourceFile?.text ?? "";
+    const bounded = Math.max(0, Math.min(position, text.length));
+    const prefix = text.slice(0, bounded);
+    const line = (prefix.match(/\n/g) ?? []).length;
+    const lineStart = Math.max(prefix.lastIndexOf("\n"), prefix.lastIndexOf("\r")) + 1;
+    return { line, character: bounded - lineStart };
+};
+export const getPositionOfLineAndCharacter = (sourceFile: any, line: number, character: number) => {
+    if (typeof sourceFile?.getPositionOfLineAndCharacter === "function") {
+        return sourceFile.getPositionOfLineAndCharacter(line, character);
+    }
+    const lines = String(sourceFile?.text ?? "").split(/\r\n|\r|\n/);
+    let position = 0;
+    for (let index = 0; index < line && index < lines.length; index++) position += lines[index].length + 1;
+    return position + character;
+};
+export const displayPartsToString = (parts: readonly any[] | string | undefined) =>
+    typeof parts === "string" ? parts : (parts ?? []).map(part => part.text).join("");
+function flattenDiagnosticMessage(message: any): string {
+    if (typeof message === "string") return message;
+    if (!message) return "";
+    const raw = message.messageText ?? message.message ?? message;
+    const head = typeof raw === "string" ? raw : raw?.text ?? String(raw);
+    return message.next?.length
+        ? `${head}\n${message.next.map((next: any) => flattenDiagnosticMessage(next)).join("\n")}`
+        : head;
+}
+
+function formatDiagnosticFileName(fileName: string, currentDirectory: string): string {
+    const virtualFile = fileName.match(/[\\/]tstl-ts7-[^\\/]+[\\/](.*)$/);
+    if (virtualFile) return virtualFile[1].replace(/\\/g, "/");
+    const relative = path.relative(currentDirectory, fileName);
+    return relative && !relative.startsWith("..") ? relative.replace(/\\/g, "/") : fileName;
+}
+
+export const formatDiagnostics = (diagnostics: readonly any[], formatHost?: any) => {
+    const currentDirectory = formatHost?.getCurrentDirectory?.() ?? process.cwd();
+    return diagnostics
+        .map(diagnostic => {
+            const message = flattenDiagnosticMessage(diagnostic.messageText ?? diagnostic.message ?? diagnostic);
+            const categoryNames = ["warning", "error", "suggestion", "message"];
+            const category = categoryNames[diagnostic.category] ?? "error";
+            const code =
+                diagnostic.source === "typescript-to-lua" || diagnostic.code === "TL"
+                    ? "TSTL"
+                    : diagnostic.code !== undefined
+                    ? `TS${diagnostic.code}`
+                    : "";
+            const location = diagnostic.file
+                ? (() => {
+                      const start = diagnostic.start ?? 0;
+                      const lineAndCharacter = diagnostic.file.getLineAndCharacterOfPosition?.(start) ?? {
+                          line: 0,
+                          character: start,
+                      };
+                      return `${formatDiagnosticFileName(diagnostic.file.fileName, currentDirectory)}(${
+                          lineAndCharacter.line + 1
+                      },${lineAndCharacter.character + 1}): `;
+                  })()
+                : "";
+            return `${location}${category}${code ? ` ${code}` : ""}: ${message}`;
+        })
+        .join("\n");
+};
+export const formatDiagnosticsWithColorAndContext = formatDiagnostics;
+export const createDiagnosticReporter = () => (diagnostic: any) => console.error(formatDiagnostics([diagnostic]));
+
+export type Program = any;
+export type SourceFile = any;
+export type Node = any;
+export type TypeChecker = any;
+export type Type = any;
+export type Symbol = any;
+export type Diagnostic = any;
+export type CompilerOptions = any;
+export type CompilerHost = any;
+export type ModuleResolutionHost = any;
+export type WriteFileCallback = any;
+export type CustomTransformers = any;
+export type TransformerFactory<T = any> = any;
+export type Transformer<T = any> = any;
+export type TransformationContext = any;
+export type Visitor = any;
+export type ParsedCommandLine = any;
+export type PluginImport = any;
+export type TsConfigSourceFile = any;
+export type ProjectReference = any;
+
+export const astModule = ast;
+export const guardsModule = guards;
+export const astUtilsModule = astUtils;

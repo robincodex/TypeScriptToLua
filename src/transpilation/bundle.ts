@@ -1,7 +1,7 @@
 import * as path from "path";
 import { SourceNode } from "source-map";
-import * as ts from "typescript";
-import { CompilerOptions, LuaTarget } from "../CompilerOptions";
+import * as ts from "../typescript";
+import { CompilerOptions } from "../CompilerOptions";
 import { escapeString, tstlHeader } from "../LuaPrinter";
 import { cast, formatPathToLuaPath, isNonNull, trimExtension } from "../utils";
 import { couldNotFindBundleEntryPoint } from "./diagnostics";
@@ -13,10 +13,7 @@ const createModulePath = (pathToResolve: string, program: ts.Program) =>
 
 // Override `require` to read from ____modules table.
 function requireOverride(options: CompilerOptions) {
-    const runModule =
-        options.luaTarget === LuaTarget.Lua50
-            ? "if (table.getn(arg) > 0) then value = module(unpack(arg)) else value = module(file) end"
-            : 'if (select("#", ...) > 0) then value = module(...) else value = module(file) end';
+    const runModule = 'if (select("#", ...) > 0) then value = module(...) else value = module(file) end';
     return `
 local ____modules = {}
 local ____moduleCache = {}
@@ -95,8 +92,14 @@ export function getBundleResult(program: ts.Program, files: ProcessedFile[]): [t
     // Resolve project settings relative to project file.
     const resolvedEntryModule = path.resolve(getProjectRoot(program), entryModule);
     const outputPath = path.resolve(getEmitOutDir(program), bundleFile);
+    const virtualRoot = (program as any).__tstlVirtualRoot as string | undefined;
+    const virtualEntryModule = virtualRoot
+        ? path.resolve(virtualRoot, path.relative(getProjectRoot(program), resolvedEntryModule))
+        : undefined;
     const entryModuleFilePath =
-        program.getSourceFile(entryModule)?.fileName ?? program.getSourceFile(resolvedEntryModule)?.fileName;
+        program.getSourceFile(entryModule)?.fileName ??
+        program.getSourceFile(resolvedEntryModule)?.fileName ??
+        (virtualEntryModule ? program.getSourceFile(virtualEntryModule)?.fileName : undefined);
 
     if (entryModuleFilePath === undefined) {
         diagnostics.push(couldNotFindBundleEntryPoint(entryModule));
@@ -109,7 +112,7 @@ export function getBundleResult(program: ts.Program, files: ProcessedFile[]): [t
     const moduleTable = createModuleTableNode(moduleTableEntries);
 
     // return require("<entry module path>")
-    const args = options.luaTarget === LuaTarget.Lua50 ? "unpack(arg == nil and {} or arg)" : "...";
+    const args = "...";
     // Avoid producing a tail-call (which removes the bundle's stack frame) by assigning the `require` result to a local and returning it.
     const entryPath = createModulePath(entryModuleFilePath ?? entryModule, program);
     const entryPoint = `local ____entry = require(${entryPath}, ${args})\nreturn ____entry\n`;

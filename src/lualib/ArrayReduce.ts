@@ -3,7 +3,13 @@ import { __TS__CountVarargs } from "./CountVarargs";
 // https://www.ecma-international.org/ecma-262/9.0/index.html#sec-array.prototype.reduce
 export function __TS__ArrayReduce<TElement, TAccumulator>(
     this: TElement[],
-    callbackFn: (accumulator: TAccumulator, currentValue: TElement, index: number, array: TElement[]) => TAccumulator,
+    callbackFn: (
+        this: void,
+        accumulator: TAccumulator,
+        currentValue: TElement,
+        index: number,
+        array: TElement[]
+    ) => TAccumulator,
     ...initial: TAccumulator[]
 ): TAccumulator {
     const len = this.length;

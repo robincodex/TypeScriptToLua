@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { assert, assertNever } from "../../utils";
 import { FunctionVisitor, TransformationContext } from "../context";
@@ -43,9 +43,12 @@ export function transformBindingPattern(
     propertyAccessStack: ts.PropertyName[] = []
 ): lua.Statement[] {
     const result: lua.Statement[] = [];
+    if (!pattern) return result;
 
     for (const [index, element] of pattern.elements.entries()) {
+        if (!element) continue;
         if (ts.isOmittedExpression(element)) continue;
+        if (!element.name) continue;
 
         if (ts.isArrayBindingPattern(element.name) || ts.isObjectBindingPattern(element.name)) {
             // nested binding pattern
@@ -162,7 +165,7 @@ export function transformBindingVariableDeclaration(
 
     // For object, nested or rest bindings fall back to transformBindingPattern
     const isComplexBindingElement = (e: ts.ArrayBindingElement) =>
-        ts.isBindingElement(e) && (!ts.isIdentifier(e.name) || e.dotDotDotToken);
+        ts.isBindingElement(e) && (!e.name || !ts.isIdentifier(e.name) || e.dotDotDotToken);
 
     if (ts.isObjectBindingPattern(bindingPattern) || bindingPattern.elements.some(isComplexBindingElement)) {
         let table: lua.Expression;

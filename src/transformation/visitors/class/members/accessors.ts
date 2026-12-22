@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../../typescript";
 import * as lua from "../../../../LuaAST";
 import { AllAccessorDeclarations, TransformationContext } from "../../../context";
 import { createSelfIdentifier } from "../../../utils/lua-ast";

@@ -35,6 +35,8 @@ To install TypeScriptToLua add the `typescript-to-lua` npm package:
 $ npm install -D typescript-to-lua
 ```
 
+This branch targets TypeScript 7.1.2 and LuaJIT. Other Lua runtime targets are no longer part of the supported command-line surface.
+
 This package includes the `tstl` command line application, which can be used similarly to `tsc`:
 
 ```

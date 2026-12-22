@@ -9,7 +9,8 @@ export function __TS__DescriptorSet(this: any, metatable: any, key: string, valu
             const descriptor: PropertyDescriptor = descriptors[key];
             if (descriptor !== undefined) {
                 if (descriptor.set) {
-                    descriptor.set.call(this, value);
+                    const setter: (this: void, receiver: any, value: any) => void = descriptor.set as any;
+                    setter(this, value);
                 } else {
                     if (descriptor.writable === false) {
                         throw `Cannot assign to read only property '${key}' of object '${this}'`;

@@ -7,7 +7,6 @@ export function __TS__StringSplit(this: void, source: string, separator?: string
         // Like JS ToUint32: -1 wraps around to "no limit", NaN and Infinity become 0
         limit = Math.floor(limit) % 4294967296;
         if (limit < 0) {
-            // Lua 5.0 math.mod keeps the sign of the dividend
             limit += 4294967296;
         }
     }

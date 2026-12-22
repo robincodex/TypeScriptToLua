@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../typescript";
 
 export const prepareDiagnosticForFormatting = (diagnostic: ts.Diagnostic) =>
     diagnostic.source === "typescript-to-lua" ? { ...diagnostic, code: "TL" as any } : diagnostic;

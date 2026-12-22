@@ -1,5 +1,5 @@
 export function __TS__Using<TArgs extends Disposable[], TReturn>(
-    this: undefined,
+    this: void,
     cb: (this: void, ...args: TArgs) => TReturn,
     ...args: TArgs
 ): TReturn {

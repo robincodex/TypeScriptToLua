@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { ExtensionKind } from "../../utils/language-extensions";
 import { TransformationContext } from "../../context";
 import { invalidMultiFunctionUse, invalidRangeUse, invalidVarargUse } from "../../utils/diagnostics";

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { findFirstNodeAbove } from ".";
 import { TransformationContext } from "../../context";
 
@@ -15,7 +15,36 @@ export function isDestructuringAssignment(node: ts.Node): node is ts.Destructuri
 }
 
 export function isAmbientNode(node: ts.Declaration): boolean {
-    return (ts.getCombinedModifierFlags(node) & ts.ModifierFlags.Ambient) !== 0;
+    let current: ts.Node | undefined = node;
+    while (current) {
+        if ((ts.getCombinedModifierFlags(current) & ts.ModifierFlags.Ambient) !== 0) return true;
+        // `declare var` stores the modifier on the containing statement in
+        // TypeScript 7, while the symbol declaration is the VariableDeclaration.
+        if (ts.isSourceFile(current.parent)) break;
+        current = current.parent;
+    }
+
+    // TypeScript 7 may expose symbol declarations as detached declaration
+    // handles. Recover the containing statement from the owning source file.
+    const detached = node as any;
+    const sourceFile = detached._sourceFile as ts.SourceFile | undefined;
+    if (sourceFile && typeof detached.pos === "number") {
+        let found: ts.Node | undefined;
+        const visit = (candidate: ts.Node): void => {
+            if (found || candidate.pos > detached.pos || candidate.end < detached.end) return;
+            if (candidate.pos <= detached.pos && candidate.end >= detached.end) {
+                found = candidate;
+                candidate.forEachChild(visit);
+            }
+        };
+        sourceFile.forEachChild(visit);
+        current = found;
+        while (current) {
+            if ((ts.getCombinedModifierFlags(current) & ts.ModifierFlags.Ambient) !== 0) return true;
+            current = current.parent;
+        }
+    }
+    return false;
 }
 
 export function isInDestructingAssignment(node: ts.Node): boolean {
@@ -27,6 +56,15 @@ export function isInDestructingAssignment(node: ts.Node): boolean {
 }
 
 export function isInAsyncFunction(node: ts.Node): boolean {
+    for (let current: ts.Node | undefined = node; current; current = current.parent) {
+        const usingCallbackAsync = (current as any).__tstlUsingCallbackAsync;
+        if (usingCallbackAsync !== undefined) return usingCallbackAsync;
+        if (current !== node && ts.isFunctionLike(current)) {
+            return ts.canHaveModifiers(current)
+                ? ts.getModifiers(current)?.some(m => m.kind === ts.SyntaxKind.AsyncKeyword) ?? false
+                : false;
+        }
+    }
     // Check if node is in function declaration with `async`
     const declaration = findFirstNodeAbove(node, ts.isFunctionLike);
     if (!declaration) {
@@ -58,6 +96,12 @@ export function getSymbolOfNode(context: TransformationContext, node: ts.Node): 
 }
 
 export function isFirstDeclaration(context: TransformationContext, node: ts.Node) {
-    const symbol = getSymbolOfNode(context, node);
-    return symbol ? symbol.valueDeclaration === node : true;
+    const namedNode = (node as ts.NamedDeclaration).name;
+    const symbol =
+        getSymbolOfNode(context, node) ??
+        (namedNode && ts.isIdentifier(namedNode) ? context.checker.getSymbolAtLocation(namedNode) : undefined);
+    const valueDeclaration = symbol?.valueDeclaration;
+    if (!valueDeclaration) return true;
+    if (valueDeclaration === node) return true;
+    return valueDeclaration.pos === node.pos && valueDeclaration.end === node.end;
 }

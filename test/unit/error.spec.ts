@@ -337,17 +337,7 @@ util.testEachVersion(
         }
     `,
     {
-        [tstl.LuaTarget.Lua50]: b => b.expectToEqual(undefined),
-        [tstl.LuaTarget.Lua51]: b => b.expectToEqual(undefined),
-        [tstl.LuaTarget.Lua52]: b => b.expectToEqual(undefined),
-        [tstl.LuaTarget.Lua53]: b => b.expectToEqual(undefined),
-        [tstl.LuaTarget.Lua54]: b => b.expectToEqual(undefined),
-        // Note: On 5.5 this behaves differently!
-        [tstl.LuaTarget.Lua55]: b => b.expectToEqual("<no error object>"),
-        [tstl.LuaTarget.Universal]: b => b.expectToEqual("<no error object>"),
-        // These versions we cannot run in our test framework
         [tstl.LuaTarget.LuaJIT]: false,
-        [tstl.LuaTarget.Luau]: false,
     }
 );
 
@@ -538,21 +528,21 @@ util.testEachVersion(
             expect(luaResult.split("\n")).toHaveLength(4);
         }),
 
-        // 5.0 debug.traceback doesn't support levels
-        [tstl.LuaTarget.Lua50](builder) {
+        // LuaJIT uses its native traceback format and does not expose the old level marker.
+        [tstl.LuaTarget.LuaJIT](builder) {
             builder.expectToHaveNoDiagnostics();
             const luaResult = builder.getLuaExecutionResult();
             // eslint-disable-next-line jest/no-standalone-expect
-            expect(luaResult).toContain("Level 4");
+            expect(luaResult).toContain("stack traceback");
+            // eslint-disable-next-line jest/no-standalone-expect
+            expect(luaResult).not.toContain("Level 4");
         },
     }
 );
 
 // https://github.com/TypeScriptToLua/TypeScriptToLua/issues/1598
 describe("break and continue inside try/catch in a loop (#1598)", () => {
-    const targets = [tstl.LuaTarget.Universal, tstl.LuaTarget.Lua50, tstl.LuaTarget.Lua51, tstl.LuaTarget.Lua54];
-    // The test Lua VM cannot run Luau's continue statement, so Luau only runs the break-only tests
-    const breakTargets = [...targets, tstl.LuaTarget.Luau];
+    const breakTargets = [tstl.LuaTarget.LuaJIT];
 
     test.each(breakTargets)("break from catch in for...of [%s]", luaTarget => {
         util.testFunction`
@@ -607,7 +597,7 @@ describe("break and continue inside try/catch in a loop (#1598)", () => {
             .expectToMatchJsResult();
     });
 
-    test.each(targets)("continue from try and catch in for [%s]", luaTarget => {
+    test.each(breakTargets)("continue from try and catch in for [%s]", luaTarget => {
         util.testFunction`
             const log: string[] = [];
             for (let i = 0; i < 6; i++) {
@@ -626,7 +616,7 @@ describe("break and continue inside try/catch in a loop (#1598)", () => {
             .expectToMatchJsResult();
     });
 
-    test.each(targets)("break and continue run finally first [%s]", luaTarget => {
+    test.each(breakTargets)("break and continue run finally first [%s]", luaTarget => {
         util.testFunction`
             const log: string[] = [];
             for (let i = 0; i < 5; i++) {
@@ -665,7 +655,7 @@ describe("break and continue inside try/catch in a loop (#1598)", () => {
             .expectToMatchJsResult();
     });
 
-    test.each(targets)("break and continue from nested try [%s]", luaTarget => {
+    test.each(breakTargets)("break and continue from nested try [%s]", luaTarget => {
         util.testFunction`
             const log: string[] = [];
             for (let i = 0; i < 6; i++) {
@@ -692,7 +682,7 @@ describe("break and continue inside try/catch in a loop (#1598)", () => {
             .expectToMatchJsResult();
     });
 
-    test.each(targets)("try with return still returns inside loop [%s]", luaTarget => {
+    test.each(breakTargets)("try with return still returns inside loop [%s]", luaTarget => {
         util.testFunction`
             function find(values: number[]): string {
                 for (const v of values) {

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { BuildMode, CompilerOptions, LuaLibImportKind, LuaTarget } from "../CompilerOptions";
 import * as cliDiagnostics from "./diagnostics";
 
@@ -56,7 +56,7 @@ export const optionDeclarations: CommandLineOption[] = [
         aliases: ["lt"],
         description: "Specify Lua target version.",
         type: "enum",
-        choices: Object.values(LuaTarget),
+        choices: [LuaTarget.LuaJIT],
     },
     {
         name: "noImplicitGlobalVariables",
@@ -96,7 +96,7 @@ export const optionDeclarations: CommandLineOption[] = [
     },
     {
         name: "lua51AllowTryCatchInAsyncAwait",
-        description: "Always allow try/catch in async/await functions for Lua 5.1.",
+        description: "Always allow try/catch in async/await functions for LuaJIT.",
         type: "boolean",
     },
     {
@@ -162,7 +162,8 @@ function updateParsedCommandLine(parsedCommandLine: ts.ParsedCommandLine, args: 
             parsedCommandLine.errors = parsedCommandLine.errors.filter(
                 // TS5023: Unknown compiler option '{0}'.
                 // TS5025: Unknown compiler option '{0}'. Did you mean '{1}'?
-                e => !((e.code === 5023 || e.code === 5025) && String(e.messageText).includes(`'${args[i]}'.`))
+                e =>
+                    !((e.code === 5023 || e.code === 5025) && String(e.messageText ?? e.text).includes(`'${args[i]}'.`))
             );
 
             const { error, value, consumed } = readCommandLineArgument(option, args[i + 1]);
@@ -170,7 +171,9 @@ function updateParsedCommandLine(parsedCommandLine: ts.ParsedCommandLine, args: 
             parsedCommandLine.options[option.name] = value;
             if (consumed) {
                 // Values of custom options are parsed as a file name, exclude them
-                parsedCommandLine.fileNames = parsedCommandLine.fileNames.filter(f => f !== args[i + 1]);
+                parsedCommandLine.fileNames = parsedCommandLine.fileNames.filter(
+                    f => f !== args[i + 1] && !f.endsWith(`/${args[i + 1]}`) && !f.endsWith(`\\${args[i + 1]}`)
+                );
                 i += 1;
             }
         }

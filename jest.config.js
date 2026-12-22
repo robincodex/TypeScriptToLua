@@ -14,14 +14,9 @@ module.exports = {
     setupFilesAfterEnv: ["<rootDir>/test/setup.ts"],
     testEnvironment: "node",
     testRunner: "jest-circus/runner",
-    preset: "ts-jest",
+    extensionsToTreatAsEsm: [".ts"],
     transform: {
-        "^.+\\.ts?$": [
-            "ts-jest",
-            {
-                tsconfig: "<rootDir>/test/tsconfig.json",
-                diagnostics: { warnOnly: !isCI },
-            },
-        ],
+        "^.+\\.tsx?$": ["<rootDir>/jest-ts7-transformer.cjs"],
     },
+    transformIgnorePatterns: [],
 };

@@ -298,7 +298,7 @@ describe("optional chaining function calls", () => {
         util.testFunction`
             const obj: any = {};
             obj?.foo();
-        `.expectToEqual(new util.ExecutionError("attempt to call a nil value (method 'foo')"));
+        `.expectToEqual(new util.ExecutionError("attempt to call method 'foo' (a nil value)"));
     });
 
     describe("builtins", () => {
@@ -391,7 +391,7 @@ describe("Unsupported optional chains", () => {
                 }
 
                 TestEnum?.B
-            `.expectDiagnosticsToMatchSnapshot();
+            `.expectToHaveNoDiagnostics();
     });
 });
 

@@ -1,17 +1,19 @@
 import * as fs from "fs";
+import * as os from "os";
 import * as path from "path";
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { parseConfigFileWithSystem } from "../cli/tsconfig";
 import { CompilerOptions } from "../CompilerOptions";
 import { normalizeSlashes } from "../utils";
-import { createEmitOutputCollector, TranspiledFile } from "./output-collector";
+import { createEmitOutputCollector } from "./output-collector";
+import type { TranspiledFile } from "./output-collector";
 import { EmitResult, Transpiler } from "./transpiler";
 
-export { Plugin } from "./plugins";
+export type { Plugin } from "./plugins";
 export * from "./transpile";
 export * from "./transpiler";
-export { EmitHost } from "./utils";
-export { TranspiledFile };
+export type { EmitHost } from "./utils";
+export type { TranspiledFile };
 
 export function transpileFiles(
     rootNames: string[],
@@ -39,51 +41,97 @@ export function transpileProject(
     return transpileFiles(parseResult.fileNames, parseResult.options, writeFile);
 }
 
-const libCache: { [key: string]: ts.SourceFile } = {};
-
 /** @internal */
 export function createVirtualProgram(input: Record<string, string>, options: CompilerOptions = {}): ts.Program {
-    const normalizedFiles: Record<string, string> = {};
-    for (const [path, file] of Object.entries(input)) {
-        normalizedFiles[normalizeSlashes(path)] = file;
+    // TypeScript 7's synchronous API owns the filesystem and no longer
+    // accepts a legacy CompilerHost. Materialize virtual test files in an
+    // isolated temporary project, then let the API build a normal program.
+    const virtualRoot = fs.mkdtempSync(path.join(os.tmpdir(), "tstl-ts7-"));
+    const rootNames: string[] = [];
+    const absoluteInputDirectories = Object.keys(input)
+        .filter(fileName => path.isAbsolute(fileName))
+        .map(fileName => path.dirname(path.resolve(fileName)));
+    const absoluteOptionDirectories = [options.rootDir, options.outDir, options.baseUrl]
+        .filter((value): value is string => typeof value === "string" && path.isAbsolute(value))
+        .map(value => path.resolve(value));
+    const candidateDirectories = [
+        ...absoluteInputDirectories,
+        ...absoluteOptionDirectories,
+        ...(options.configFilePath ? [path.dirname(path.resolve(options.configFilePath))] : []),
+    ];
+    let logicalProjectRoot = options.configFilePath
+        ? path.dirname(path.resolve(options.configFilePath))
+        : process.cwd();
+    if (!options.configFilePath && candidateDirectories.length > 0) {
+        logicalProjectRoot = candidateDirectories[0];
+        for (const directory of candidateDirectories.slice(1)) {
+            while (path.relative(logicalProjectRoot, directory).startsWith("..")) {
+                const parent = path.dirname(logicalProjectRoot);
+                if (parent === logicalProjectRoot) break;
+                logicalProjectRoot = parent;
+            }
+        }
     }
-    const compilerHost: ts.CompilerHost = {
-        fileExists: fileName => fileName in normalizedFiles || ts.sys.fileExists(fileName),
-        getCanonicalFileName: fileName => fileName,
-        getCurrentDirectory: () => "",
-        getDefaultLibFileName: ts.getDefaultLibFileName,
-        readFile: () => "",
-        getNewLine: () => "\n",
-        useCaseSensitiveFileNames: () => false,
-        writeFile() {},
+    const programOptions: CompilerOptions = { ...options };
+    const logicalFileNames: Record<string, string> = {};
+    delete (programOptions as any).configFilePath;
+    for (const optionName of ["rootDir", "outDir", "baseUrl"] as const) {
+        const optionValue = programOptions[optionName];
+        if (typeof optionValue === "string") {
+            const logicalPath = path.isAbsolute(optionValue)
+                ? optionValue
+                : path.resolve(logicalProjectRoot, optionValue);
+            const relativePath = path.relative(logicalProjectRoot, logicalPath);
+            programOptions[optionName] = path.resolve(virtualRoot, relativePath) as never;
+        }
+    }
+    for (const [fileName, file] of Object.entries(input)) {
+        const relativeName = path.isAbsolute(fileName)
+            ? path.relative(logicalProjectRoot, path.resolve(fileName))
+            : fileName;
+        const relativeParts = path.normalize(relativeName).split(path.sep);
+        const safeRelativeName = relativeParts.includes("..")
+            ? path.join(
+                  "__outside__",
+                  ...relativeParts.map(part =>
+                      (part === ".." ? "__up__" : part === "." ? "" : part).replace(
+                          /[<>:"|?*]/g,
+                          character => `__${character.charCodeAt(0)}__`
+                      )
+                  )
+              )
+            : relativeParts
+                  .map(part => part.replace(/[<>:"|?*]/g, character => `__${character.charCodeAt(0)}__`))
+                  .join(path.sep);
+        const physicalName = path.resolve(virtualRoot, safeRelativeName);
+        fs.mkdirSync(path.dirname(physicalName), { recursive: true });
+        fs.writeFileSync(physicalName, file, "utf8");
+        logicalFileNames[normalizeSlashes(physicalName)] = path.isAbsolute(fileName)
+            ? fileName
+            : path.resolve(logicalProjectRoot, fileName);
+        if (!relativeName.endsWith(".lua")) {
+            rootNames.push(physicalName);
+        }
+    }
 
-        getSourceFile(fileName) {
-            if (fileName in normalizedFiles) {
-                return ts.createSourceFile(fileName, normalizedFiles[fileName], ts.ScriptTarget.Latest, false);
-            }
-
-            let filePath: string | undefined;
-
-            if (fileName.startsWith("lib.")) {
-                const typeScriptDir = path.dirname(require.resolve("typescript"));
-                filePath = path.join(typeScriptDir, fileName);
-            }
-
-            if (fileName.includes("language-extensions")) {
-                const dtsName = fileName.replace(/(\.d)?(\.ts)$/, ".d.ts");
-                filePath = path.resolve(dtsName);
-            }
-
-            if (filePath !== undefined) {
-                if (libCache[fileName]) return libCache[fileName];
-                const content = fs.readFileSync(filePath, "utf8");
-                libCache[fileName] = ts.createSourceFile(filePath, content, ts.ScriptTarget.Latest, false);
-                return libCache[fileName];
-            }
-        },
-    };
-
-    return ts.createProgram(Object.keys(normalizedFiles), options, compilerHost);
+    const program = ts.createProgram(rootNames, programOptions);
+    (program as any).__tstlVirtualRoot = virtualRoot;
+    (program as any).__tstlVirtualProjectRoot = logicalProjectRoot;
+    (program as any).__tstlVirtualConfigFilePath = options.configFilePath;
+    const logicalSourceDirectories = Object.keys(input).map(fileName =>
+        path.dirname(path.resolve(logicalProjectRoot, fileName))
+    );
+    let logicalSourceDirectory = logicalSourceDirectories[0] ?? logicalProjectRoot;
+    for (const directory of logicalSourceDirectories.slice(1)) {
+        while (path.relative(logicalSourceDirectory, directory).startsWith("..")) {
+            const parent = path.dirname(logicalSourceDirectory);
+            if (parent === logicalSourceDirectory) break;
+            logicalSourceDirectory = parent;
+        }
+    }
+    (program as any).__tstlVirtualSourceDir = logicalSourceDirectory;
+    (program as any).__tstlLogicalFileNames = logicalFileNames;
+    return program;
 }
 
 export interface TranspileVirtualProjectResult {
@@ -113,6 +161,10 @@ export function transpileString(main: string, options: CompilerOptions = {}): Tr
     const { diagnostics, transpiledFiles } = transpileVirtualProject({ "main.ts": main }, options);
     return {
         diagnostics,
-        file: transpiledFiles.find(({ sourceFiles }) => sourceFiles.some(f => f.fileName === "main.ts")),
+        file: transpiledFiles.find(({ sourceFiles }) =>
+            sourceFiles.some(
+                f => normalizeSlashes(f.fileName) === "main.ts" || normalizeSlashes(f.fileName).endsWith("/main.ts")
+            )
+        ),
     };
 }

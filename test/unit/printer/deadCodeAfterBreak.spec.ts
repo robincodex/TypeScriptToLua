@@ -1,10 +1,9 @@
 import * as tstl from "../../../src";
 import * as util from "../../util";
 
-// In Lua 5.0, 5.1, and LuaJIT, break must be the last statement in a block.
+// In LuaJIT, break must be the last statement in a block.
 // Any code after break is a syntax error (e.g. `while true do break; local b = 8 end`
-// fails with "'end' expected near 'local'"). Lua 5.2+ relaxed this restriction.
-// TSTL should strip dead code after break on all targets to avoid these errors.
+// fails with "'end' expected near 'local'"), so TSTL strips dead code after break.
 
 function expectNoDeadCode(builder: util.TestBuilder) {
     const lua = builder.getMainLuaCodeChunk();
@@ -12,15 +11,7 @@ function expectNoDeadCode(builder: util.TestBuilder) {
 }
 
 const affectedVersions: Record<tstl.LuaTarget, ((builder: util.TestBuilder) => void) | boolean> = {
-    [tstl.LuaTarget.Universal]: false,
-    [tstl.LuaTarget.Lua50]: builder => builder.tap(expectNoDeadCode).expectToMatchJsResult(),
-    [tstl.LuaTarget.Lua51]: builder => builder.tap(expectNoDeadCode).expectToMatchJsResult(),
-    [tstl.LuaTarget.Lua52]: false,
-    [tstl.LuaTarget.Lua53]: false,
-    [tstl.LuaTarget.Lua54]: false,
-    [tstl.LuaTarget.Lua55]: false,
-    [tstl.LuaTarget.LuaJIT]: builder => builder.tap(expectNoDeadCode),
-    [tstl.LuaTarget.Luau]: false,
+    [tstl.LuaTarget.LuaJIT]: builder => builder.tap(expectNoDeadCode).expectToMatchJsResult(),
 };
 
 util.testEachVersion(

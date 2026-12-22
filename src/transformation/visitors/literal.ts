@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { assertNever } from "../../utils";
 import { FunctionVisitor, TransformationContext, Visitors } from "../context";
@@ -9,7 +9,6 @@ import { isArrayType } from "../utils/typescript";
 import { transformFunctionLikeDeclaration } from "./function";
 import { moveToPrecedingTemp, transformExpressionList } from "./expression-list";
 import { transformIdentifierWithSymbol } from "./identifier";
-import { LuaTarget } from "../../CompilerOptions";
 
 // TODO: Move to object-literal.ts?
 export function transformPropertyName(context: TransformationContext, node: ts.PropertyName): lua.Expression {
@@ -34,15 +33,11 @@ export function createShorthandIdentifier(
 
 const transformNumericLiteralExpression: FunctionVisitor<ts.NumericLiteral> = (expression, context) => {
     if (expression.text === "Infinity") {
-        if (context.luaTarget === LuaTarget.Lua50) {
-            const one = lua.createNumericLiteral(1);
-            const zero = lua.createNumericLiteral(0);
-            return lua.createBinaryExpression(one, zero, lua.SyntaxKind.DivisionOperator);
-        } else {
-            const math = lua.createIdentifier("math");
-            const huge = lua.createStringLiteral("huge");
-            return lua.createTableIndexExpression(math, huge, expression);
-        }
+        return lua.createTableIndexExpression(
+            lua.createIdentifier("math"),
+            lua.createStringLiteral("huge"),
+            expression
+        );
     }
 
     return lua.createNumericLiteral(Number(expression.text), expression);
@@ -217,7 +212,15 @@ export const literalVisitors: Visitors = {
     [ts.SyntaxKind.TrueKeyword]: node => lua.createBooleanLiteral(true, node),
     [ts.SyntaxKind.FalseKeyword]: node => lua.createBooleanLiteral(false, node),
     [ts.SyntaxKind.NumericLiteral]: transformNumericLiteralExpression,
-    [ts.SyntaxKind.StringLiteral]: node => lua.createStringLiteral(node.text, node),
+    [ts.SyntaxKind.StringLiteral]: node => {
+        // TypeScript 7 normalizes a leading U+FEFF out of StringLiteral.text.
+        // Keep it because JavaScript string methods observe that character and
+        // the LuaJIT lualib implementation needs the original value.
+        const rawText = node.getText();
+        const hasLeadingBom = /^['"](?:\\uFEFF|\uFEFF)/i.test(rawText);
+        const text = hasLeadingBom && !node.text.startsWith("\uFEFF") ? `\uFEFF${node.text}` : node.text;
+        return lua.createStringLiteral(text, node);
+    },
     [ts.SyntaxKind.NoSubstitutionTemplateLiteral]: node => lua.createStringLiteral(node.text, node),
     [ts.SyntaxKind.ObjectLiteralExpression]: transformObjectLiteralExpression,
     [ts.SyntaxKind.ArrayLiteralExpression]: transformArrayLiteralExpression,

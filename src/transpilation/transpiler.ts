@@ -1,5 +1,5 @@
 import * as path from "path";
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { CompilerOptions, isBundleEnabled, LuaLibImportKind, LuaTarget } from "../CompilerOptions";
 import { buildMinimalLualibBundle, findUsedLualibFeatures, getLuaLibBundle } from "../LuaLib";
 import { normalizeSlashes, trimExtension } from "../utils";
@@ -26,6 +26,7 @@ export interface EmitResult {
 
 export class Transpiler {
     protected emitHost: EmitHost;
+    private virtualSourceFileProxies = new WeakMap<ts.SourceFile, ts.SourceFile>();
 
     constructor({ emitHost = ts.sys }: TranspilerOptions = {}) {
         this.emitHost = emitHost;
@@ -85,9 +86,15 @@ export class Transpiler {
                 console.log(`Emitting ${normalizeSlashes(outputPath)}`);
             }
 
-            writeFile(outputPath, code, emitBOM, undefined, sourceFiles);
+            writeFile(outputPath, code, emitBOM, undefined, this.getLogicalSourceFiles(program, sourceFiles));
             if (options.sourceMap && sourceMap !== undefined) {
-                writeFile(outputPath + ".map", sourceMap, emitBOM, undefined, sourceFiles);
+                writeFile(
+                    outputPath + ".map",
+                    sourceMap,
+                    emitBOM,
+                    undefined,
+                    this.getLogicalSourceFiles(program, sourceFiles)
+                );
             }
         }
 
@@ -105,6 +112,46 @@ export class Transpiler {
         performance.endSection("emit");
 
         return diagnostics;
+    }
+
+    private getLogicalSourceFiles(
+        program: ts.Program,
+        sourceFiles: readonly ts.SourceFile[] | undefined
+    ): ts.SourceFile[] | undefined {
+        if (!sourceFiles) return undefined;
+        const virtualRoot = (program as any).__tstlVirtualRoot as string | undefined;
+        const virtualProjectRoot = (program as any).__tstlVirtualProjectRoot as string | undefined;
+        if (!virtualRoot || !virtualProjectRoot) return [...sourceFiles];
+        const logicalFileNames = (program as any).__tstlLogicalFileNames as Record<string, string> | undefined;
+
+        return sourceFiles.map(sourceFile => {
+            const mappedFileName = logicalFileNames?.[normalizeSlashes(sourceFile.fileName)];
+            if (mappedFileName) {
+                let proxy = this.virtualSourceFileProxies.get(sourceFile);
+                if (!proxy) {
+                    proxy = new Proxy(sourceFile, {
+                        get(target, property, receiver) {
+                            return property === "fileName" ? mappedFileName : Reflect.get(target, property, receiver);
+                        },
+                    });
+                    this.virtualSourceFileProxies.set(sourceFile, proxy);
+                }
+                return proxy;
+            }
+            const relativePath = path.relative(virtualRoot, sourceFile.fileName);
+            if (!relativePath || relativePath.startsWith("..")) return sourceFile;
+            const logicalFileName = path.resolve(virtualProjectRoot, relativePath);
+            let proxy = this.virtualSourceFileProxies.get(sourceFile);
+            if (!proxy) {
+                proxy = new Proxy(sourceFile, {
+                    get(target, property, receiver) {
+                        return property === "fileName" ? logicalFileName : Reflect.get(target, property, receiver);
+                    },
+                });
+                this.virtualSourceFileProxies.set(sourceFile, proxy);
+            }
+            return proxy;
+        });
     }
 
     protected getEmitPlan(
@@ -134,7 +181,11 @@ export class Transpiler {
             }
             // Add lualib bundle to source dir 'virtually', will be moved to correct output dir in emitPlan
             const fileName = normalizeSlashes(path.resolve(getSourceDir(program), "lualib_bundle.lua"));
-            const code = this.getLuaLibBundleContent(options, resolutionResult.resolvedFiles);
+            // A lualib build plugin produces the bundle in memory during
+            // afterPrint. Prefer that current bundle over the previous file
+            // on disk so one build always reflects the source tree.
+            const generatedBundle = files.find(f => path.basename(f.fileName) === "lualib_bundle.lua")?.code;
+            const code = generatedBundle ?? this.getLuaLibBundleContent(options, resolutionResult.resolvedFiles);
             resolutionResult.resolvedFiles.unshift({ fileName, code });
         }
 
@@ -163,7 +214,7 @@ export class Transpiler {
     }
 
     private getLuaLibBundleContent(options: CompilerOptions, resolvedFiles: ProcessedFile[]) {
-        const luaTarget = options.luaTarget ?? LuaTarget.Universal;
+        const luaTarget = options.luaTarget ?? LuaTarget.LuaJIT;
         if (options.luaLibImport === LuaLibImportKind.RequireMinimal) {
             const usedFeatures = findUsedLualibFeatures(
                 luaTarget,
@@ -179,18 +230,40 @@ export class Transpiler {
 
 export function getEmitPath(file: string, program: ts.Program): string {
     const relativeOutputPath = getEmitPathRelativeToOutDir(file, program);
+    if (
+        (program as any).__tstlVirtualRoot &&
+        !program.getCompilerOptions().outDir &&
+        !(program as any).__tstlVirtualConfigFilePath
+    ) {
+        return relativeOutputPath;
+    }
     const outDir = getEmitOutDir(program);
 
     return path.join(outDir, relativeOutputPath);
 }
 
 export function getEmitPathRelativeToOutDir(fileName: string, program: ts.Program): string {
+    const virtualRoot = (program as any).__tstlVirtualRoot as string | undefined;
+    const virtualProjectRoot = (program as any).__tstlVirtualProjectRoot as string | undefined;
+    if (virtualRoot && virtualProjectRoot && path.isAbsolute(fileName)) {
+        const relativeVirtualPath = path.relative(path.resolve(virtualRoot), path.resolve(fileName));
+        if (relativeVirtualPath && !relativeVirtualPath.startsWith("..")) {
+            fileName = path.resolve(virtualProjectRoot, relativeVirtualPath);
+        }
+    }
     const sourceDir = getSourceDir(program);
     // Default output path is relative path in source dir
     let emitPathSplits = path.relative(sourceDir, fileName).split(path.sep);
 
     // If source is in a parent directory of source dir, move it into the source dir
     emitPathSplits = emitPathSplits.filter(s => s !== "..");
+
+    // The LuaJIT library is emitted into the universal runtime directory. Its
+    // source tree has a `universal/` overlay, which is already represented by
+    // outDir and must not be duplicated in the output path.
+    if (path.basename(getEmitOutDir(program)) === "universal" && emitPathSplits[0] === "universal") {
+        emitPathSplits.shift();
+    }
 
     // To avoid overwriting lua sources in node_modules, emit into lua_modules
     if (emitPathSplits[0] === "node_modules") {
@@ -214,17 +287,43 @@ export function getEmitPathRelativeToOutDir(fileName: string, program: ts.Progra
 
 export function getSourceDir(program: ts.Program): string {
     const rootDir = program.getCompilerOptions().rootDir;
+    const virtualRoot = (program as any).__tstlVirtualRoot as string | undefined;
+    const virtualProjectRoot = (program as any).__tstlVirtualProjectRoot as string | undefined;
     if (rootDir && rootDir.length > 0) {
-        return path.isAbsolute(rootDir) ? rootDir : path.resolve(getProjectRoot(program), rootDir);
+        if (virtualRoot && virtualProjectRoot && path.isAbsolute(rootDir)) {
+            const relativeRoot = path.relative(path.resolve(virtualRoot), path.resolve(rootDir));
+            if (!relativeRoot.startsWith("..")) {
+                return path.resolve(virtualProjectRoot, relativeRoot);
+            }
+        }
+        return path.normalize(path.isAbsolute(rootDir) ? rootDir : path.resolve(getProjectRoot(program), rootDir));
+    }
+
+    if (virtualRoot && virtualProjectRoot) {
+        const virtualSourceDir = (program as any).__tstlVirtualSourceDir as string | undefined;
+        if (virtualSourceDir && program.getCompilerOptions().outDir) {
+            return path.normalize(virtualSourceDir);
+        }
+        // The virtual program already records the logical project root. TypeScript 7 may choose
+        // a deeper common source directory when root files are materialized in a temporary tree.
+        return path.normalize(virtualProjectRoot);
     }
 
     // If no rootDir is given, source is relative to the project root
-    return getProjectRoot(program);
+    return path.normalize(getProjectRoot(program));
 }
 
 export function getEmitOutDir(program: ts.Program): string {
     const outDir = program.getCompilerOptions().outDir;
+    const virtualRoot = (program as any).__tstlVirtualRoot as string | undefined;
+    const virtualProjectRoot = (program as any).__tstlVirtualProjectRoot as string | undefined;
     if (outDir && outDir.length > 0) {
+        if (virtualRoot && virtualProjectRoot && path.isAbsolute(outDir)) {
+            const relativeOut = path.relative(path.resolve(virtualRoot), path.resolve(outDir));
+            if (!relativeOut.startsWith("..")) {
+                return path.resolve(virtualProjectRoot, relativeOut);
+            }
+        }
         return path.isAbsolute(outDir) ? outDir : path.resolve(getProjectRoot(program), outDir);
     }
 
@@ -233,8 +332,17 @@ export function getEmitOutDir(program: ts.Program): string {
 }
 
 export function getProjectRoot(program: ts.Program): string {
+    const virtualProjectRoot = (program as any).__tstlVirtualProjectRoot as string | undefined;
+    if (virtualProjectRoot) {
+        return virtualProjectRoot;
+    }
     // Try to get the directory the tsconfig is in
     const tsConfigPath = program.getCompilerOptions().configFilePath;
     // If no tsconfig is known, use common source directory
-    return tsConfigPath ? path.dirname(tsConfigPath) : program.getCommonSourceDirectory();
+    if (tsConfigPath) return path.dirname(tsConfigPath);
+
+    const rootNames = program.getRootFileNames?.() ?? [];
+    if (rootNames.length > 0) return path.dirname(rootNames[0]);
+
+    return program.getCommonSourceDirectory();
 }

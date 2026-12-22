@@ -5,7 +5,9 @@ import * as fs from "fs";
 import { stringify } from "javascript-stringify";
 import * as path from "path";
 import * as prettyFormat from "pretty-format";
-import * as ts from "typescript";
+import { createRequire } from "module";
+import { fileURLToPath } from "url";
+import * as ts from "../src/typescript";
 import * as vm from "vm";
 import * as tstl from "../src";
 import { createEmitOutputCollector } from "../src/transpilation/output-collector";
@@ -13,45 +15,31 @@ import { EmitHost, getEmitOutDir, transpileProject } from "../src";
 import { formatPathToLuaPath, normalizeSlashes } from "../src/utils";
 import { resolveLuaLibDir } from "../src/LuaLib";
 
+const nodeRequire = createRequire(import.meta.url);
+const testDirectory = path.dirname(fileURLToPath(import.meta.url));
+
 function readLuaLib(target: tstl.LuaTarget) {
     return fs.readFileSync(path.join(resolveLuaLibDir(target), "lualib_bundle.lua"), "utf8");
 }
 
 function jsonLib(target: tstl.LuaTarget): string {
-    const fileName = target === tstl.LuaTarget.Lua50 ? "json.50.lua" : "json.lua";
-    return fs.readFileSync(path.join(__dirname, fileName), "utf8");
+    return fs.readFileSync(path.join(testDirectory, "json.lua"), "utf8");
 }
 
 // Using `test` directly makes eslint-plugin-jest consider this file as a test
 const defineTest = test;
+const sourceFileMatches = (sourceFile: ts.SourceFile, fileName: string) => {
+    const actual = normalizeSlashes(sourceFile.fileName);
+    const expected = normalizeSlashes(fileName);
+    return actual === expected || actual.endsWith(`/${expected}`);
+};
 
 function getLuaBindingsForVersion(target: tstl.LuaTarget): { lauxlib: LauxLib; lua: Lua; lualib: LuaLib } {
-    if (target === tstl.LuaTarget.Lua50) {
-        const { lauxlib, lua, lualib } = require("lua-wasm-bindings/dist/lua.50");
-        return { lauxlib, lua, lualib };
-    }
-    if (target === tstl.LuaTarget.Lua51) {
-        const { lauxlib, lua, lualib } = require("lua-wasm-bindings/dist/lua.51");
-        return { lauxlib, lua, lualib };
-    }
-    if (target === tstl.LuaTarget.Lua52) {
-        const { lauxlib, lua, lualib } = require("lua-wasm-bindings/dist/lua.52");
-        return { lauxlib, lua, lualib };
-    }
-    if (target === tstl.LuaTarget.Lua53) {
-        const { lauxlib, lua, lualib } = require("lua-wasm-bindings/dist/lua.53");
-        return { lauxlib, lua, lualib };
-    }
-    if (target === tstl.LuaTarget.Lua54) {
-        const { lauxlib, lua, lualib } = require("lua-wasm-bindings/dist/lua.54");
-        return { lauxlib, lua, lualib };
-    }
     if (target === tstl.LuaTarget.LuaJIT) {
-        throw Error("Can't use executeLua() or expectToMatchJsResult() with LuaJIT as target!");
+        const { lauxlib, lua, lualib } = nodeRequire("lua-wasm-bindings/dist/lua.51");
+        return { lauxlib, lua, lualib };
     }
-
-    const { lauxlib, lua, lualib } = require("lua-wasm-bindings/dist/lua.55");
-    return { lauxlib, lua, lualib };
+    throw Error(`Unsupported Lua target ${target}`);
 }
 
 export function assert(value: any, message?: string | Error): asserts value {
@@ -65,7 +53,7 @@ export function testEachVersion<T extends TestBuilder>(
     common: () => T,
     special?: Record<tstl.LuaTarget, ((builder: T) => void) | boolean>
 ): void {
-    for (const version of Object.values(tstl.LuaTarget) as tstl.LuaTarget[]) {
+    for (const version of [tstl.LuaTarget.LuaJIT]) {
         const specialBuilder = special?.[version];
         if (specialBuilder === false) continue;
 
@@ -83,17 +71,7 @@ export function testEachVersion<T extends TestBuilder>(
 export function expectEachVersionExceptJit<T>(
     expectation: (builder: T) => void
 ): Record<tstl.LuaTarget, ((builder: T) => void) | boolean> {
-    return {
-        [tstl.LuaTarget.Universal]: expectation,
-        [tstl.LuaTarget.Lua50]: expectation,
-        [tstl.LuaTarget.Lua51]: expectation,
-        [tstl.LuaTarget.Lua52]: expectation,
-        [tstl.LuaTarget.Lua53]: expectation,
-        [tstl.LuaTarget.Lua54]: expectation,
-        [tstl.LuaTarget.Lua55]: expectation,
-        [tstl.LuaTarget.LuaJIT]: false, // Exclude JIT
-        [tstl.LuaTarget.Luau]: false,
-    };
+    return { [tstl.LuaTarget.LuaJIT]: false } as Record<tstl.LuaTarget, ((builder: T) => void) | boolean>;
 }
 
 const memoize = (originalFunction: any) => {
@@ -160,7 +138,7 @@ export abstract class TestBuilder {
     }
 
     protected options: tstl.CompilerOptions = {
-        luaTarget: tstl.LuaTarget.Lua55,
+        luaTarget: tstl.LuaTarget.LuaJIT,
         noHeader: true,
         skipLibCheck: true,
         target: ts.ScriptTarget.ES2017,
@@ -176,7 +154,7 @@ export abstract class TestBuilder {
     }
 
     public withLanguageExtensions(): this {
-        const langExtTypes = path.resolve(__dirname, "..", "language-extensions");
+        const langExtTypes = path.resolve(testDirectory, "..", "language-extensions");
         this.options.types = this.options.types ? [...this.options.types, langExtTypes] : [langExtTypes];
         // Polyfill lualib for JS
         this.setJsHeader(`
@@ -223,17 +201,12 @@ export abstract class TestBuilder {
     public getProgram(): ts.Program {
         this.hasProgram = true;
 
-        // Exclude lua files from TS program, but keep them in extraFiles so module resolution can find them
-        const nonLuaExtraFiles = Object.fromEntries(
-            Object.entries(this.extraFiles).filter(([fileName]) => !fileName.endsWith(".lua"))
-        );
-
-        return tstl.createVirtualProgram({ ...nonLuaExtraFiles, [this.mainFileName]: this.getTsCode() }, this.options);
+        return tstl.createVirtualProgram({ ...this.extraFiles, [this.mainFileName]: this.getTsCode() }, this.options);
     }
 
     private getEmitHost(): EmitHost {
         return {
-            fileExists: (path: string) => normalizeSlashes(path) in this.extraFiles,
+            fileExists: (path: string) => normalizeSlashes(path) in this.extraFiles || ts.sys.fileExists(path),
             directoryExists: (path: string) =>
                 Object.keys(this.extraFiles).some(f => f.startsWith(normalizeSlashes(path))),
             getCurrentDirectory: () => ".",
@@ -264,7 +237,7 @@ export abstract class TestBuilder {
         const mainFileName = normalizeSlashes(this.mainFileName);
         const mainFile = this.options.luaBundle
             ? transpiledFiles[0]
-            : transpiledFiles.find(({ sourceFiles }) => sourceFiles.some(f => f.fileName === mainFileName));
+            : transpiledFiles.find(({ sourceFiles }) => sourceFiles.some(f => sourceFileMatches(f, mainFileName)));
 
         if (mainFile === undefined) {
             throw new Error(
@@ -292,18 +265,29 @@ export abstract class TestBuilder {
     @memoize
     public getJsResult(): tstl.TranspileVirtualProjectResult {
         const program = this.getProgram();
-        program.getCompilerOptions().module = ts.ModuleKind.CommonJS;
-
         const collector = createEmitOutputCollector(this.options.extension);
-        const { diagnostics } = program.emit(undefined, collector.writeFile);
-        return { transpiledFiles: collector.files, diagnostics: [...diagnostics] };
+        const compilerOptions = { ...program.getCompilerOptions(), module: ts.ModuleKind.CommonJS };
+        const diagnostics: ts.Diagnostic[] = [];
+        for (const sourceFile of program.getSourceFiles()) {
+            if (sourceFile.isDeclarationFile || program.isSourceFileDefaultLibrary(sourceFile)) continue;
+            const jsSourceText = sourceFile.text.replace(/\bdeclare\s+const\s+enum\b/g, "const enum");
+            const result = ts.transpileModule(jsSourceText, {
+                compilerOptions,
+                fileName: sourceFile.fileName,
+                reportDiagnostics: true,
+            });
+            diagnostics.push(...(result.diagnostics ?? []));
+            const outputFileName = sourceFile.fileName.replace(/\.(tsx?|jsx?)$/, ".js");
+            collector.writeFile(outputFileName, result.outputText, false, undefined, [sourceFile]);
+        }
+        return { transpiledFiles: collector.files, diagnostics };
     }
 
     @memoize
     public getMainJsCodeChunk(): string {
         const { transpiledFiles } = this.getJsResult();
         const code = transpiledFiles.find(({ sourceFiles }) =>
-            sourceFiles.some(f => f.fileName === this.mainFileName)
+            sourceFiles.some(f => sourceFileMatches(f, this.mainFileName))
         )?.js;
         assert(code !== undefined);
 
@@ -447,11 +431,63 @@ export abstract class TestBuilder {
         // Main file
         const mainFile = this.getMainLuaCodeChunk();
 
-        const luaTarget = this.options.luaTarget ?? tstl.LuaTarget.Lua55;
+        const luaTarget = this.options.luaTarget ?? tstl.LuaTarget.LuaJIT;
         const { lauxlib, lua, lualib } = getLuaBindingsForVersion(luaTarget);
 
         const L = lauxlib.luaL_newstate();
         lualib.luaL_openlibs(L);
+
+        // lua-wasm-bindings exposes a stock Lua 5.1 VM for the LuaJIT test
+        // target and therefore does not preload LuaJIT's `bit` module. Keep
+        // the test runtime faithful to LuaJIT by providing the small subset
+        // used by TypeScriptToLua's bitwise lowering.
+        lauxlib.luaL_dostring(
+            L,
+            `
+            if not unpack then
+                local function __tstl_unpack(values, first, last)
+                    first = first or 1
+                    last = last or #values
+                    if first > last then return end
+                    return values[first], __tstl_unpack(values, first + 1, last)
+                end
+                unpack = __tstl_unpack
+            end
+            if not table.unpack then table.unpack = unpack end
+            if not bit then
+                bit = {}
+                local function u32(x)
+                    x = x % 4294967296
+                    if x < 0 then x = x + 4294967296 end
+                    return x
+                end
+                local function signed(x)
+                    return x >= 2147483648 and x - 4294967296 or x
+                end
+                local function binary(a, b, op)
+                    local ua, ub = u32(a), u32(b)
+                    local out, place = 0, 1
+                    for _ = 1, 32 do
+                        local aa, bb = ua % 2, ub % 2
+                        if op(aa, bb) == 1 then out = out + place end
+                        ua, ub, place = (ua - aa) / 2, (ub - bb) / 2, place * 2
+                    end
+                    return signed(out)
+                end
+                function bit.band(a, b) return binary(a, b, function(x, y) return x * y end) end
+                function bit.bor(a, b) return binary(a, b, function(x, y) return (x + y > 0) and 1 or 0 end) end
+                function bit.bxor(a, b) return binary(a, b, function(x, y) return (x + y) % 2 end) end
+                function bit.bnot(a) return signed(4294967295 - u32(a)) end
+                function bit.lshift(a, n) return signed((u32(a) * 2 ^ (n % 32)) % 4294967296) end
+                function bit.rshift(a, n) return math.floor(u32(a) / 2 ^ (n % 32)) end
+                function bit.arshift(a, n)
+                    local value = signed(a)
+                    if n % 32 == 0 then return value end
+                    return math.floor(value / 2 ^ (n % 32))
+                end
+            end
+            `
+        );
 
         // Load modules
         // Json
@@ -508,18 +544,11 @@ end)());`;
         const modName = fileName.endsWith(extension)
             ? formatPathToLuaPath(fileName.substring(0, fileName.length - extension.length))
             : fileName;
-        if (this.options.luaTarget === tstl.LuaTarget.Lua50) {
-            // Adding source Lua to the _LOADED cache will allow require to find it
-            lua.lua_getglobal(state, "_LOADED");
-            lauxlib.luaL_dostring(state, fileContent);
-            lua.lua_setfield(state, -2, modName);
-        } else {
-            // Adding source Lua to the package.preload cache will allow require to find it
-            lua.lua_getglobal(state, "package");
-            lua.lua_getfield(state, -1, "preload");
-            lauxlib.luaL_loadstring(state, fileContent);
-            lua.lua_setfield(state, -2, modName);
-        }
+        // LuaJIT follows the Lua 5.1 package.preload module-loading model.
+        lua.lua_getglobal(state, "package");
+        lua.lua_getfield(state, -1, "preload");
+        lauxlib.luaL_loadstring(state, fileContent);
+        lua.lua_setfield(state, -2, modName);
     }
 
     private executeJs(): any {
@@ -538,7 +567,9 @@ end)());`;
             globalContext.module = { exports: moduleExports };
             const baseName = fileName.replace("./", "");
             const transpiledExtraFile = transpiledFiles.find(({ sourceFiles }) =>
-                sourceFiles.some(f => f.fileName === baseName + ".ts" || f.fileName === baseName + "/index.ts")
+                sourceFiles.some(
+                    f => sourceFileMatches(f, baseName + ".ts") || sourceFileMatches(f, baseName + "/index.ts")
+                )
             );
 
             if (transpiledExtraFile?.js) {

@@ -35,31 +35,6 @@ end"
 
 exports[`Unsupported optional chains Builtin prototype method: diagnostics 1`] = `"main.ts(2,17): error TSTL: Optional calls are not supported for builtin or language extension functions."`;
 
-exports[`Unsupported optional chains Compile members only: code 1`] = `
-"local ____exports = {}
-function ____exports.__main(self)
-    ---
-    -- @compileMembersOnly
-    local A = 0
-    ---
-    -- @compileMembersOnly
-    local B = 2
-    ---
-    -- @compileMembersOnly
-    local C = 3
-    ---
-    -- @compileMembersOnly
-    local D = "D"
-    local ____opt_0 = TestEnum
-    if ____opt_0 ~= nil then
-        local ____ = B
-    end
-end
-return ____exports"
-`;
-
-exports[`Unsupported optional chains Compile members only: diagnostics 1`] = `"main.ts(10,17): error TSTL: Optional calls are not supported on enums marked with @compileMembersOnly."`;
-
 exports[`Unsupported optional chains Language extensions: code 1`] = `
 "local ____opt_0 = ({}).has
 if ____opt_0 ~= nil then
@@ -67,8 +42,8 @@ end"
 `;
 
 exports[`Unsupported optional chains Language extensions: diagnostics 1`] = `
-"main.ts(2,17): error TSTL: Optional calls are not supported for builtin or language extension functions.
-main.ts(2,17): error TSTL: This language extension must be called as a method."
+"main.ts(2,17): error TSTL: This language extension must be called as a method.
+main.ts(2,17): error TSTL: Optional calls are not supported for builtin or language extension functions."
 `;
 
 exports[`long optional chain 1`] = `
@@ -118,10 +93,14 @@ function ____exports.__main(self)
     }
     local fooKey = "foo"
     local barKey = "bar"
-    local ____opt_0 = obj[barKey]
+    local ____this_1
+    ____this_1 = obj
+    local ____opt_0 = ____this_1[barKey]
     local ____temp_4 = ____opt_0 and ____opt_0(5)
     if ____temp_4 == nil then
-        local ____opt_2 = obj[fooKey]
+        local ____this_3
+        ____this_3 = obj
+        local ____opt_2 = ____this_3[fooKey]
         ____temp_4 = ____opt_2 and ____opt_2(15)
     end
     return ____temp_4
@@ -160,11 +139,12 @@ exports[`unused result with preceding statements on right side 1`] = `
 function ____exports.__main(self)
     local i = 0
     local obj = nil
-    if obj ~= nil then
-        local ____opt_0_foo_2 = obj.foo
+    local ____opt_0 = obj
+    if ____opt_0 ~= nil then
+        local ____opt_0_foo_2 = ____opt_0.foo
         local ____i_1 = i
         i = ____i_1 + 1
-        ____opt_0_foo_2(obj, ____i_1)
+        ____opt_0_foo_2(____opt_0, ____i_1)
     end
     return i
 end
@@ -178,11 +158,12 @@ function ____exports.__main(self)
     local obj = {foo = function(self, val)
         return val
     end}
-    if obj ~= nil then
-        local ____opt_0_foo_2 = obj.foo
+    local ____opt_0 = obj
+    if ____opt_0 ~= nil then
+        local ____opt_0_foo_2 = ____opt_0.foo
         local ____i_1 = i
         i = ____i_1 + 1
-        ____opt_0_foo_2(obj, ____i_1)
+        ____opt_0_foo_2(____opt_0, ____i_1)
     end
     return i
 end
@@ -194,14 +175,14 @@ exports[`with preceding statements on right side 1`] = `
 function ____exports.__main(self)
     local i = 0
     local obj = nil
-    local ____opt_result_4
-    if obj ~= nil then
-        local ____opt_0_foo_2 = obj.foo
+    local ____opt_0 = obj
+    if ____opt_0 ~= nil then
+        local ____opt_0_foo_2 = ____opt_0.foo
         local ____i_1 = i
         i = ____i_1 + 1
-        ____opt_result_4 = ____opt_0_foo_2(obj, ____i_1)
+        ____opt_0 = ____opt_0_foo_2(____opt_0, ____i_1)
     end
-    return {result = ____opt_result_4, i = i}
+    return {result = ____opt_0, i = i}
 end
 return ____exports"
 `;
@@ -210,15 +191,15 @@ exports[`with preceding statements on right side 2`] = `
 "local ____exports = {}
 function ____exports.__main(self)
     local i = 0
-    local obj = {foo = function(____, v) return v end}
-    local ____opt_result_4
-    if obj ~= nil then
-        local ____opt_0_foo_2 = obj.foo
+    local obj = {foo = function(v) return v end}
+    local ____opt_0 = obj
+    if ____opt_0 ~= nil then
+        local ____opt_0_foo_2 = ____opt_0.foo
         local ____i_1 = i
         i = ____i_1 + 1
-        ____opt_result_4 = ____opt_0_foo_2(obj, ____i_1)
+        ____opt_0 = ____opt_0_foo_2(____i_1)
     end
-    return {result = ____opt_result_4, i = i}
+    return {result = ____opt_0, i = i}
 end
 return ____exports"
 `;

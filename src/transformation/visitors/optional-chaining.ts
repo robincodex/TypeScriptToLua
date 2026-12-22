@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { tempSymbolId, TransformationContext } from "../context";
 import { assert, assertNever } from "../../utils";
@@ -114,7 +114,13 @@ export function transformOptionalChainWithCapture(
         } else if (ts.isElementAccessExpression(link)) {
             tsRightExpression = ts.factory.createElementAccessExpression(tsRightExpression, link.argumentExpression);
         } else if (ts.isCallExpression(link)) {
-            tsRightExpression = ts.factory.createCallExpression(tsRightExpression, undefined, link.arguments);
+            tsRightExpression = ts.factory.createCallExpression(
+                tsRightExpression,
+                undefined,
+                undefined,
+                Array.from(link.arguments ?? []),
+                undefined
+            );
         } else {
             assertNever(link);
         }
@@ -150,6 +156,52 @@ export function transformOptionalChainWithCapture(
 
     const optionalContinuationData = getOptionalContinuationData(tsTemp);
     const rightContextualCall = optionalContinuationData?.contextualCall;
+    let rightCallHasVoidThis = false;
+    if (rightContextualCall) {
+        const originalCall = chain.find(ts.isCallExpression);
+        const declaration = originalCall && context.checker.getResolvedSignature(originalCall)?.getDeclaration?.();
+        const firstParameter = declaration?.parameters?.[0];
+        const declarationText = declaration?.getText?.() ?? "";
+        const sourceCall = originalCall && ts.getOriginalNode(originalCall);
+        const originalCallExpression = ts.isCallExpression(sourceCall)
+            ? sourceCall.expression
+            : originalCall?.expression;
+        const receiverInitializer =
+            originalCallExpression &&
+            (ts.isPropertyAccessExpression(originalCallExpression) ||
+                ts.isElementAccessExpression(originalCallExpression)) &&
+            ts.isIdentifier(originalCallExpression.expression)
+                ? context.checker
+                      .getSymbolAtLocation(originalCallExpression.expression)
+                      ?.getDeclarations?.()
+                      ?.find(ts.isVariableDeclaration)?.initializer
+                : undefined;
+        const propertyName =
+            originalCallExpression && ts.isPropertyAccessExpression(originalCallExpression)
+                ? originalCallExpression.name.text
+                : undefined;
+        const receiverArrowProperty =
+            receiverInitializer &&
+            ts.isObjectLiteralExpression(receiverInitializer) &&
+            propertyName !== undefined &&
+            receiverInitializer.properties.some(
+                property =>
+                    ts.isPropertyAssignment(property) &&
+                    ts.isIdentifier(property.name) &&
+                    property.name.text === propertyName &&
+                    ts.isArrowFunction(property.initializer)
+            );
+        if (
+            (firstParameter &&
+                ts.isIdentifier(firstParameter.name) &&
+                ts.identifierToKeywordKind(firstParameter.name) === ts.SyntaxKind.ThisKeyword &&
+                firstParameter.type?.kind === ts.SyntaxKind.VoidKeyword) ||
+            /^\s*\w*\??\s*\([^)]*\bthis\s*:\s*void\b/.test(declarationText) ||
+            receiverArrowProperty
+        ) {
+            rightCallHasVoidThis = true;
+        }
+    }
     const { precedingStatements: leftPrecedingStatements, result: leftExpression } = transformInPrecedingStatementScope(
         context,
         () => {
@@ -199,6 +251,9 @@ export function transformOptionalChainWithCapture(
                     rightContextualCall.params[0] = tempContext;
                 }
             }
+        }
+        if (rightCallHasVoidThis) {
+            rightContextualCall.params.shift();
         }
     }
 

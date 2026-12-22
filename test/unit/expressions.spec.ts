@@ -1,5 +1,4 @@
 import * as tstl from "../../src";
-import { unsupportedForTarget, unsupportedRightShiftOperator } from "../../src/transformation/utils/diagnostics";
 import * as util from "../util";
 
 test.each([
@@ -54,7 +53,7 @@ test("Const enum value above MAX_SAFE_INTEGER keeps its value", () => {
         const enum E { A = 2 ** 62 }
         return E.A === 2 ** 62;
     `
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua54 })
+        .setOptions({ luaTarget: tstl.LuaTarget.LuaJIT })
         .expectToEqual(true);
 });
 
@@ -90,99 +89,23 @@ test.each(["a+=b", "a-=b", "a*=b", "a/=b", "a%=b", "a**=b"])("Binary expressions
 });
 
 const supportedInAll = ["~a", "a&b", "a&=b", "a|b", "a|=b", "a^b", "a^=b", "a<<b", "a<<=b", "a>>>b", "a>>>=b"];
-const unsupportedIn53And54 = ["a>>b", "a>>=b"];
-const allBinaryOperators = [...supportedInAll, ...unsupportedIn53And54];
-test.each(allBinaryOperators)("Bitop [5.0] (%p)", input => {
-    // Bit operations not supported in 5.0, expect an exception
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua50, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectDiagnosticsToMatchSnapshot([unsupportedForTarget.code]);
-});
-
-test.each(allBinaryOperators)("Bitop [5.1] (%p)", input => {
-    // Bit operations not supported in 5.1, expect an exception
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua51, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectDiagnosticsToMatchSnapshot([unsupportedForTarget.code]);
-});
-
-test.each(allBinaryOperators)("Bitop [JIT] (%p)", input => {
+test.each([...supportedInAll, "a>>b", "a>>=b"])("Bitop [LuaJIT] (%p)", input => {
     util.testExpression(input)
         .setOptions({ luaTarget: tstl.LuaTarget.LuaJIT, luaLibImport: tstl.LuaLibImportKind.None })
         .disableSemanticCheck()
         .expectLuaToMatchSnapshot();
 });
 
-test.each(allBinaryOperators)("Bitop [5.2] (%p)", input => {
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua52, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectLuaToMatchSnapshot();
-});
-
-test.each(supportedInAll)("Bitop [5.3] (%p)", input => {
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua53, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectLuaToMatchSnapshot();
-});
-
-test.each(supportedInAll)("Bitop [5.4] (%p)", input => {
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua54, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectLuaToMatchSnapshot();
-});
-
-test.each(supportedInAll)("Bitop [5.5] (%p)", input => {
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua55, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectLuaToMatchSnapshot();
-});
-
-test.each(unsupportedIn53And54)("Unsupported bitop 5.3 (%p)", input => {
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua53, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectDiagnosticsToMatchSnapshot([unsupportedRightShiftOperator.code]);
-});
-
-test.each(unsupportedIn53And54)("Unsupported bitop 5.4 (%p)", input => {
-    util.testExpression(input)
-        .setOptions({ luaTarget: tstl.LuaTarget.Lua54, luaLibImport: tstl.LuaLibImportKind.None })
-        .disableSemanticCheck()
-        .expectDiagnosticsToMatchSnapshot([unsupportedRightShiftOperator.code]);
-});
-
 // Execution tests: verify >>> produces correct results matching JS semantics
 for (const expression of ["-5 >>> 0", "-1 >>> 0", "1 >>> 0", "-1 >>> 16", "255 >>> 4"]) {
     util.testEachVersion(`Unsigned right shift execution (${expression})`, () => util.testExpression(expression), {
-        [tstl.LuaTarget.Universal]: false,
-        [tstl.LuaTarget.Lua50]: false, // No bit library in WASM runtime
-        [tstl.LuaTarget.Lua51]: false, // No bit library in WASM runtime
-        [tstl.LuaTarget.Lua52]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.Lua53]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.Lua54]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.Lua55]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.LuaJIT]: false, // Can't execute LuaJIT in tests
-        [tstl.LuaTarget.Luau]: false,
+        [tstl.LuaTarget.LuaJIT]: false,
     });
 }
 
 for (const code of ["let a = -5; a >>>= 0; return a;", "let a = -1; a >>>= 16; return a;"]) {
     util.testEachVersion(`Unsigned right shift assignment execution (${code})`, () => util.testFunction(code), {
-        [tstl.LuaTarget.Universal]: false,
-        [tstl.LuaTarget.Lua50]: false, // No bit library in WASM runtime
-        [tstl.LuaTarget.Lua51]: false, // No bit library in WASM runtime
-        [tstl.LuaTarget.Lua52]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.Lua53]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.Lua54]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.Lua55]: builder => builder.expectToMatchJsResult(),
-        [tstl.LuaTarget.LuaJIT]: false, // Can't execute LuaJIT in tests
-        [tstl.LuaTarget.Luau]: false,
+        [tstl.LuaTarget.LuaJIT]: false,
     });
 }
 

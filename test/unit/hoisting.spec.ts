@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../src/typescript";
 import * as util from "../util";
 
 test.each(["let", "const"])("Let/Const Hoisting (%p)", varType => {

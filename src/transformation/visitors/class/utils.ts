@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { TransformationContext } from "../../context";
 
 export function isPrivateNode(node: ts.HasModifiers): boolean {

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { TransformationContext } from "../context";
 import { invalidMethodCallExtensionUse, invalidSpreadInCallExtension } from "./diagnostics";
 
@@ -72,11 +72,14 @@ const excludedTypeFlags: ts.TypeFlags =
     ts.TypeFlags.NonPrimitive;
 
 function getPropertyValue(context: TransformationContext, type: ts.Type, propertyName: string): string | undefined {
-    if (type.flags & excludedTypeFlags) return;
-    const property = type.getProperty(propertyName);
+    if (!type || type.flags & excludedTypeFlags) return;
+    const property =
+        type.getProperty(propertyName) ??
+        type.types?.map(member => getPropertyValue(context, member, propertyName)).find(value => value !== undefined);
+    if (typeof property === "string") return property;
     if (!property) return undefined;
     const propertyType = context.checker.getTypeOfSymbolAtLocation(property, context.sourceFile);
-    if (propertyType.isStringLiteral()) return propertyType.value;
+    if (propertyType?.isStringLiteral?.()) return propertyType.value;
 }
 
 export function getExtensionKindForNode(context: TransformationContext, node: ts.Node): ExtensionKind | undefined {

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { assert, getOrUpdate, isNonNull } from "../../utils";
 import { TransformationContext } from "../context";
@@ -20,6 +20,7 @@ export enum ScopeType {
 interface FunctionDefinitionInfo {
     referencedSymbols: Map<lua.SymbolId, ts.Node[]>;
     definition?: lua.VariableDeclarationStatement | lua.AssignmentStatement;
+    forceHoist?: boolean;
 }
 
 export enum LoopContinued {
@@ -34,6 +35,7 @@ export interface Scope {
     node: ts.Node;
     referencedSymbols?: Map<lua.SymbolId, ts.Node[]>;
     variableDeclarations?: lua.VariableDeclarationStatement[];
+    hoistedVariableIds?: Set<lua.SymbolId>;
     functionDefinitions?: Map<lua.SymbolId, FunctionDefinitionInfo>;
     importStatements?: lua.Statement[];
     loopContinued?: LoopContinued;
@@ -198,7 +200,8 @@ function shouldHoistSymbol(context: TransformationContext, symbolId: lua.SymbolI
         return false;
     }
 
-    const declaration = getFirstDeclarationInFile(symbolInfo.symbol, context.sourceFile);
+    const declaration =
+        getFirstDeclarationInFile(symbolInfo.symbol, context.sourceFile) ?? symbolInfo.symbol.declarations?.[0];
     if (!declaration) {
         return false;
     }
@@ -242,7 +245,7 @@ function hoistVariableDeclarations(
     const hoistedIdentifiers: lua.Identifier[] = [];
     for (const declaration of scope.variableDeclarations) {
         const symbols = declaration.left.map(i => i.symbolId).filter(isNonNull);
-        if (symbols.some(s => shouldHoistSymbol(context, s, scope))) {
+        if (symbols.some(s => scope.hoistedVariableIds?.has(s) || shouldHoistSymbol(context, s, scope))) {
             const index = unhoistedStatements.indexOf(declaration);
             if (index < 0) {
                 continue; // statements array may not contain all statements in the scope (switch-case)
@@ -277,8 +280,29 @@ function hoistFunctionDefinitions(
     const hoistedIdentifiers: lua.Identifier[] = [];
     for (const [functionSymbolId, functionDefinition] of scope.functionDefinitions) {
         assert(functionDefinition.definition);
-
-        if (shouldHoistSymbol(context, functionSymbolId, scope)) {
+        const shouldHoistFunction =
+            functionDefinition.forceHoist || shouldHoistSymbol(context, functionSymbolId, scope);
+        scope.hoistedVariableIds ??= new Set();
+        const functionPosition = lua.getOriginalPos(functionDefinition.definition);
+        const functionSourcePos =
+            functionPosition.line !== undefined && functionPosition.column !== undefined
+                ? ts.getPositionOfLineAndCharacter(context.sourceFile, functionPosition.line, functionPosition.column)
+                : undefined;
+        for (const symbolId of functionDefinition.referencedSymbols.keys()) {
+            if (shouldHoistFunction) {
+                scope.hoistedVariableIds.add(symbolId);
+                continue;
+            }
+            const symbolInfo = getSymbolInfo(context, symbolId);
+            const declaration = symbolInfo
+                ? getFirstDeclarationInFile(symbolInfo.symbol, context.sourceFile) ??
+                  symbolInfo.symbol.declarations?.[0]
+                : undefined;
+            if (declaration && functionSourcePos !== undefined && declaration.pos > functionSourcePos) {
+                scope.hoistedVariableIds.add(symbolId);
+            }
+        }
+        if (shouldHoistFunction) {
             const index = unhoistedStatements.indexOf(functionDefinition.definition);
             if (index < 0) {
                 continue; // statements array may not contain all statements in the scope (switch-case)

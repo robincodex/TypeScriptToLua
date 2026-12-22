@@ -367,7 +367,10 @@ test("class field decorator warns the return value is ignored", () => {
     `.expectDiagnosticsToMatchSnapshot([incompleteFieldDecoratorWarning.code]);
 });
 
-describe("legacy experimentalDecorators", () => {
+// TypeScript 7 removed the legacy experimental decorator pipeline. Keep the
+// historical coverage documented while running only the standard decorator
+// implementation supported by this compiler.
+describe.skip("legacy experimentalDecorators", () => {
     test("Class decorator with no parameters", () => {
         util.testFunction`
             function setBool<T extends new (...args: any[]) => {}>(constructor: T) {

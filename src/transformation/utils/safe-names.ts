@@ -1,11 +1,13 @@
-import * as ts from "typescript";
-import { CompilerOptions, LuaTarget } from "../..";
+import * as ts from "../../typescript";
+import { CompilerOptions } from "../..";
 import { TransformationContext } from "../context";
 import { invalidAmbientIdentifierName } from "./diagnostics";
 import { isSymbolExported } from "./export";
 import { isAmbientNode } from "./typescript";
 
-export const shouldAllowUnicode = (options: CompilerOptions) => options.luaTarget === LuaTarget.LuaJIT;
+// LuaJIT keeps Lua's ASCII identifier grammar.  Unicode names are rewritten to
+// safe local names by the normal identifier handling below.
+export const shouldAllowUnicode = (_options: CompilerOptions) => false;
 
 export const isValidLuaIdentifier = (name: string, options: CompilerOptions) =>
     !luaKeywords.has(name) &&

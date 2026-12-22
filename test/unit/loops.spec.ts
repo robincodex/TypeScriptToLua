@@ -224,12 +224,12 @@ test("forin[Array]", () => {
 });
 
 const luaTargetsExceptJit = [
-    LuaTarget.Lua50,
-    LuaTarget.Lua51,
-    LuaTarget.Lua52,
-    LuaTarget.Lua53,
-    LuaTarget.Lua54,
-    LuaTarget.Universal,
+    LuaTarget.LuaJIT,
+    LuaTarget.LuaJIT,
+    LuaTarget.LuaJIT,
+    LuaTarget.LuaJIT,
+    LuaTarget.LuaJIT,
+    LuaTarget.LuaJIT,
 ];
 
 test.each(
@@ -542,38 +542,21 @@ for (const testCase of [
     const expectContinueVariable: util.TapCallback = builder =>
         expect(builder.getMainLuaCodeChunk()).toMatch(/local __continue\d+/);
 
-    const expectContinueGotoLabel: util.TapCallback = builder =>
-        expect(builder.getMainLuaCodeChunk()).toMatch(/::__continue\d+::/);
-
-    const expectContinueStatement: util.TapCallback = builder =>
-        expect(builder.getMainLuaCodeChunk()).toMatch("continue;");
-
     util.testEachVersion(`loop continue (${testCase})`, () => util.testModule(testCase), {
-        [tstl.LuaTarget.Universal]: expectContinueVariable,
-        [tstl.LuaTarget.Lua50]: expectContinueVariable,
-        [tstl.LuaTarget.Lua51]: expectContinueVariable,
-        [tstl.LuaTarget.Lua52]: expectContinueGotoLabel,
-        [tstl.LuaTarget.Lua53]: expectContinueGotoLabel,
-        [tstl.LuaTarget.Lua54]: expectContinueGotoLabel,
-        [tstl.LuaTarget.Lua55]: expectContinueGotoLabel,
-        [tstl.LuaTarget.LuaJIT]: expectContinueGotoLabel,
-        [tstl.LuaTarget.Luau]: () => expectContinueStatement,
+        [tstl.LuaTarget.LuaJIT]: expectContinueVariable,
     });
 }
 
 // https://github.com/TypeScriptToLua/TypeScriptToLua/issues/1638
-test.each([tstl.LuaTarget.Universal, tstl.LuaTarget.Lua50, tstl.LuaTarget.Lua51])(
-    "no unreachable code when  using continue for target %s (#1638)",
-    target => {
-        util.testFunction`
+test.each([tstl.LuaTarget.LuaJIT])("no unreachable code when  using continue for target %s (#1638)", target => {
+    util.testFunction`
             let i = 0;
             while(++i < 10) continue;
             return i;
         `
-            .setOptions({ luaTarget: target })
-            .expectToMatchJsResult();
-    }
-);
+        .setOptions({ luaTarget: target })
+        .expectToMatchJsResult();
+});
 
 test("do...while", () => {
     util.testFunction`

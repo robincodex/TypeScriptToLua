@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { EmitHost } from "..";
 import { CompilerOptions } from "../CompilerOptions";
 import { Printer } from "../LuaPrinter";

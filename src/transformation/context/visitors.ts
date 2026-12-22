@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { OneToManyVisitorResult } from "../utils/lua-ast";
 import { TransformationContext } from "./context";

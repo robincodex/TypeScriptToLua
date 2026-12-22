@@ -1,5 +1,4 @@
-import * as ts from "typescript";
-import { LuaTarget } from "../../../CompilerOptions";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { FunctionVisitor, TransformationContext } from "../../context";
 import { wrapInToStringForConcat } from "../../utils/lua-ast";
@@ -67,11 +66,6 @@ function transformBinaryOperationWithNoPrecedingStatements(
     if (operator === ts.SyntaxKind.QuestionQuestionToken) {
         assert(ts.isBinaryExpression(node));
         return transformNullishCoalescingOperationNoPrecedingStatements(context, node, left, right);
-    }
-
-    if (operator === ts.SyntaxKind.PercentToken && context.luaTarget === LuaTarget.Lua50) {
-        const mathMod = lua.createTableIndexExpression(lua.createIdentifier("math"), lua.createStringLiteral("mod"));
-        return lua.createCallExpression(mathMod, [left, right], node);
     }
 
     let luaOperator = simpleOperatorsToLua[operator];

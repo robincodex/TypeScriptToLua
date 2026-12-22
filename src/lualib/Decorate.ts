@@ -14,7 +14,11 @@ export function __TS__Decorate<TClass, TTarget>(
     for (let i = decorators.length; i >= 0; i--) {
         const decorator = decorators[i];
         if (decorator !== undefined) {
-            result = decorator.call(this, result, context) ?? result;
+            // Keep the explicit receiver in the argument list. The Lua
+            // backend represents TypeScript functions with an implicit self
+            // parameter, while the decorator type itself has no `this`
+            // parameter in its declaration.
+            result = (decorator as any)(this, result, context) ?? result;
         }
     }
 

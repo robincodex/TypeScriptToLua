@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { TransformationContext } from "../../context";
 import { getVariableDeclarationBinding, transformForInitializer } from "../loops/utils";
@@ -9,6 +9,8 @@ import {
 } from "../../utils/diagnostics";
 import { cast } from "../../../utils";
 import { isMultiReturnType } from "./multi";
+import { asTypeArray } from "../../utils/typescript/types";
+import { LuaLibFeature, transformLuaLibFunction } from "../../utils/lualib";
 
 function transformForOfMultiIterableStatement(
     context: TransformationContext,
@@ -65,10 +67,17 @@ export function transformForOfIterableStatement(
     const iteratedExpressionType = context.checker.getTypeAtLocation(statement.expression);
     const iterableType =
         iteratedExpressionType.isIntersection() &&
-        iteratedExpressionType.types.find(t => t.symbol.escapedName === "Iterable");
+        asTypeArray(iteratedExpressionType.types).find(t => t.symbol?.escapedName === "Iterable");
     const iterableTypeArguments = (iterableType as ts.TypeReference)?.typeArguments;
+    const luaIterableReturnType = asTypeArray(iteratedExpressionType.types ?? [])
+        .find(t => t.symbol?.escapedName === "__type" && (t.getCallSignatures?.().length ?? 0) > 0)
+        ?.getCallSignatures?.()[0]
+        ?.getReturnType?.();
 
-    if (iterableTypeArguments && iterableTypeArguments.length > 0 && isMultiReturnType(iterableTypeArguments[0])) {
+    if (
+        (iterableTypeArguments && iterableTypeArguments.length > 0 && isMultiReturnType(iterableTypeArguments[0])) ||
+        (luaIterableReturnType !== undefined && isMultiReturnType(luaIterableReturnType))
+    ) {
         const luaIterator = context.transformExpression(statement.expression);
         return transformForOfMultiIterableStatement(
             context,
@@ -89,9 +98,12 @@ export function transformForOfPairsIterableStatement(
     statement: ts.ForOfStatement,
     block: lua.Block
 ): lua.Statement {
-    const pairsCall = lua.createCallExpression(lua.createIdentifier("pairs"), [
-        context.transformExpression(statement.expression),
-    ]);
+    const pairsCall = transformLuaLibFunction(
+        context,
+        LuaLibFeature.Pairs,
+        statement,
+        context.transformExpression(statement.expression)
+    );
     return transformForOfMultiIterableStatement(
         context,
         statement,
@@ -106,9 +118,12 @@ export function transformForOfPairsKeyIterableStatement(
     statement: ts.ForOfStatement,
     block: lua.Block
 ): lua.Statement {
-    const pairsCall = lua.createCallExpression(lua.createIdentifier("pairs"), [
-        context.transformExpression(statement.expression),
-    ]);
+    const pairsCall = transformLuaLibFunction(
+        context,
+        LuaLibFeature.Pairs,
+        statement,
+        context.transformExpression(statement.expression)
+    );
     const identifier = transformForInitializer(context, statement.initializer, block);
     return lua.createForInStatement(block, [identifier], [pairsCall], statement);
 }

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { FunctionVisitor } from "../context";
 import { transformLuaLibFunction, LuaLibFeature } from "../utils/lualib";
@@ -8,23 +8,24 @@ import { addToNumericExpression } from "../utils/lua-ast";
 import { transformOptionalDeleteExpression } from "./optional-chaining";
 
 export const transformDeleteExpression: FunctionVisitor<ts.DeleteExpression> = (node, context) => {
-    if (ts.isOptionalChain(node.expression)) {
-        return transformOptionalDeleteExpression(context, node, node.expression);
+    const expression = ts.skipOuterExpressions(node.expression, ts.OuterExpressionKinds.Parentheses);
+    if (ts.isOptionalChain(expression)) {
+        return transformOptionalDeleteExpression(context, node, expression);
     }
 
     let ownerExpression: lua.Expression | undefined;
     let propertyExpression: lua.Expression | undefined;
 
-    if (ts.isPropertyAccessExpression(node.expression)) {
-        if (ts.isPrivateIdentifier(node.expression.name)) throw new Error("PrivateIdentifier is not supported");
-        ownerExpression = context.transformExpression(node.expression.expression);
-        propertyExpression = lua.createStringLiteral(node.expression.name.text);
-    } else if (ts.isElementAccessExpression(node.expression)) {
-        ownerExpression = context.transformExpression(node.expression.expression);
-        propertyExpression = context.transformExpression(node.expression.argumentExpression);
+    if (ts.isPropertyAccessExpression(expression)) {
+        if (ts.isPrivateIdentifier(expression.name)) throw new Error("PrivateIdentifier is not supported");
+        ownerExpression = context.transformExpression(expression.expression);
+        propertyExpression = lua.createStringLiteral(expression.name.text);
+    } else if (ts.isElementAccessExpression(expression)) {
+        ownerExpression = context.transformExpression(expression.expression);
+        propertyExpression = context.transformExpression(expression.argumentExpression);
 
-        const type = context.checker.getTypeAtLocation(node.expression.expression);
-        const argumentType = context.checker.getTypeAtLocation(node.expression.argumentExpression);
+        const type = context.checker.getTypeAtLocation(expression.expression);
+        const argumentType = context.checker.getTypeAtLocation(expression.argumentExpression);
 
         if (isArrayType(context, type) && isNumberType(context, argumentType)) {
             propertyExpression = addToNumericExpression(propertyExpression, 1);

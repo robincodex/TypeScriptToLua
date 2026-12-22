@@ -1,11 +1,10 @@
-import ts = require("typescript");
+import ts = require("../../typescript");
 import * as lua from "../../LuaAST";
 import { createNaN } from "../utils/lua-ast";
 import { TransformationContext } from "../context";
 import { unsupportedProperty } from "../utils/diagnostics";
 import { LuaLibFeature, transformLuaLibFunction } from "../utils/lualib";
 import { transformArguments } from "../visitors/call";
-import { LuaTarget } from "../../CompilerOptions";
 
 export function transformNumberPrototypeCall(
     context: TransformationContext,
@@ -42,31 +41,12 @@ export function transformNumberProperty(
 
     switch (name) {
         case "POSITIVE_INFINITY":
-            if (context.luaTarget === LuaTarget.Lua50) {
-                const one = lua.createNumericLiteral(1);
-                const zero = lua.createNumericLiteral(0);
-                return lua.createBinaryExpression(one, zero, lua.SyntaxKind.DivisionOperator);
-            } else {
-                const math = lua.createIdentifier("math");
-                const huge = lua.createStringLiteral("huge");
-                return lua.createTableIndexExpression(math, huge, node);
-            }
+            return lua.createTableIndexExpression(lua.createIdentifier("math"), lua.createStringLiteral("huge"), node);
         case "NEGATIVE_INFINITY":
-            if (context.luaTarget === LuaTarget.Lua50) {
-                const one = lua.createNumericLiteral(1);
-                const zero = lua.createNumericLiteral(0);
-                return lua.createUnaryExpression(
-                    lua.createBinaryExpression(one, zero, lua.SyntaxKind.DivisionOperator),
-                    lua.SyntaxKind.NegationOperator
-                );
-            } else {
-                const math = lua.createIdentifier("math");
-                const huge = lua.createStringLiteral("huge");
-                return lua.createUnaryExpression(
-                    lua.createTableIndexExpression(math, huge, node),
-                    lua.SyntaxKind.NegationOperator
-                );
-            }
+            return lua.createUnaryExpression(
+                lua.createTableIndexExpression(lua.createIdentifier("math"), lua.createStringLiteral("huge"), node),
+                lua.SyntaxKind.NegationOperator
+            );
         case "NaN":
             return createNaN(node);
         case "EPSILON":

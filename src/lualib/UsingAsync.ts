@@ -1,5 +1,5 @@
 export async function __TS__UsingAsync<TArgs extends Array<Disposable | AsyncDisposable>, TReturn>(
-    this: undefined,
+    this: void,
     cb: (this: void, ...args: TArgs) => TReturn,
     ...args: TArgs
 ): Promise<TReturn> {

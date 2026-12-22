@@ -1,5 +1,4 @@
-import * as ts from "typescript";
-import { LuaTarget } from "../../CompilerOptions";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { assertNever } from "../../utils";
 import { FunctionVisitor, TransformationContext } from "../context";
@@ -65,9 +64,7 @@ export const transformSpreadElement: FunctionVisitor<ts.SpreadElement> = (node, 
     if (ts.isIdentifier(tsInnerExpression)) {
         const symbol = context.checker.getSymbolAtLocation(tsInnerExpression);
         if (symbol && isOptimizedVarArgSpread(context, symbol, tsInnerExpression)) {
-            return context.luaTarget === LuaTarget.Lua50
-                ? createUnpackCall(context, lua.createArgLiteral(), node)
-                : lua.createDotsLiteral(node);
+            return lua.createDotsLiteral(node);
         }
     }
 

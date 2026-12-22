@@ -28,8 +28,10 @@ export function __TS__AsyncAwaiter(this: void, generator: (this: void) => void) 
     return new Promise((resolve, reject) => {
         let resolved = false;
         const asyncCoroutine = cocreate(generator);
+        let step: (this: void, result: unknown) => void;
+        let fulfilled: (this: void, value: unknown) => void;
 
-        function fulfilled(value: unknown): void {
+        fulfilled = (value: unknown): void => {
             const [success, resultOrError] = coresume(asyncCoroutine, value);
             if (success) {
                 // `step` never throws. Tail call return is important!
@@ -37,9 +39,9 @@ export function __TS__AsyncAwaiter(this: void, generator: (this: void) => void) 
             }
             // `reject` should never throw. Tail call return is important!
             return reject(resultOrError);
-        }
+        };
 
-        function step(this: void, result: unknown): void {
+        step = function (this: void, result: unknown): void {
             if (resolved) {
                 return;
             }
@@ -50,7 +52,7 @@ export function __TS__AsyncAwaiter(this: void, generator: (this: void) => void) 
             // We cannot use `then` because we need to avoid calling `coroutine.resume` from inside `pcall`
             // `fulfilled` and `reject` should never throw. Tail call return is important!
             return __TS__Promise.resolve(result).addCallbacks(fulfilled, reject);
-        }
+        };
 
         const [success, resultOrError] = coresume(asyncCoroutine, (v: unknown) => {
             resolved = true;

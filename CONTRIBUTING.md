@@ -14,7 +14,7 @@ To get familiar with the project structure, here is a short overview of each dir
   - `src/lualib/`
     - Contains the TypeScript source for the lualib. This consists of implementations of standard TypeScript functions that are not present in Lua. These files are compiled to Lua using the transpiler. They are included in the Lua result when transpiling.
   - `src/targets/`
-    - Version-specific transpiler overrides for the different Lua targets. The main transpiler transpiles Lua 5.0, each target-specific transpiler extends the transpiler of the version before it, so the 5.3 inherits 5.2 which inherits 5.1 which inherits 5.0. LuaJIT is based on 5.2 so inherits from the 5.2 transpiler.
+    - LuaJIT-specific transpilation and runtime support.
   - _Compiler.ts_ - Main entry point of the transpiler, this is what interfaces with the TypeScript compiler API.
   - _LuaTransformer.ts_ - Main transpiler code, transforms a TypeScript AST to a Lua AST.
   - _LuaPrinter.ts_ - Transforms a Lua AST to a string.
@@ -27,6 +27,8 @@ To get familiar with the project structure, here is a short overview of each dir
     - **[Obsolete]** Contains tests that only check the transpiled Lua String. We prefer adding unit/functional tests over translation tests. This directory will probably be removed at some point.
 
 ## Running Tests
+
+The compiler targets LuaJIT only. Run the TypeScript 7.1.2 build before tests with `npm run build`. Jest uses the TypeScript 7 synchronous transpile API.
 
 The tests for this project can be executed using the standard `npm test`. This runs all tests.
 

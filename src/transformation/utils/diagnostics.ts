@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { LuaTarget, TypeScriptToLuaOptions } from "../../CompilerOptions";
 import { createSerialDiagnosticFactory } from "../../utils";
@@ -10,13 +10,19 @@ const createDiagnosticFactory = <TArgs extends any[]>(
     category: ts.DiagnosticCategory,
     message: MessageProvider<TArgs>
 ) =>
-    createSerialDiagnosticFactory((node: ts.Node, ...args: TArgs) => ({
-        file: ts.getOriginalNode(node).getSourceFile(),
-        start: ts.getOriginalNode(node).getStart(),
-        length: ts.getOriginalNode(node).getWidth(),
-        messageText: typeof message === "string" ? message : message(...args),
-        category,
-    }));
+    createSerialDiagnosticFactory((node: ts.Node, ...args: TArgs) => {
+        const original = ts.getOriginalNode(node) ?? node;
+        const sourceFile = original.getSourceFile?.() ?? node.getSourceFile?.();
+        const start = original.getStart?.() ?? node.getStart?.() ?? 0;
+        const length = original.getWidth?.() ?? node.getWidth?.() ?? 0;
+        return {
+            file: sourceFile,
+            start,
+            length,
+            messageText: typeof message === "string" ? message : message(...args),
+            category,
+        };
+    });
 
 const createErrorDiagnosticFactory = <TArgs extends any[]>(message: MessageProvider<TArgs>) =>
     createDiagnosticFactory(ts.DiagnosticCategory.Error, message);
@@ -82,7 +88,7 @@ export const unsupportedAccessorInObjectLiteral = createErrorDiagnosticFactory(
 );
 
 export const unsupportedRightShiftOperator = createErrorDiagnosticFactory(
-    "Signed right shift `>>` is not supported on Lua 5.3+: Lua's native `>>` is logical (zero-fill) on 64-bit integers, with no built-in arithmetic shift. Use `>>>` if you don't need sign extension, or write your own helper."
+    "Signed right shift `>>` is not emitted as a native LuaJIT operator. Use `>>>` if you do not need sign extension, or write your own helper."
 );
 
 const getLuaTargetName = (version: LuaTarget) => (version === LuaTarget.LuaJIT ? "LuaJIT" : `Lua ${version}`);

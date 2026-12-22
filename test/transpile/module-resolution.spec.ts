@@ -1,7 +1,7 @@
 import * as path from "path";
 import * as tstl from "../../src";
 import * as util from "../util";
-import * as ts from "typescript";
+import * as ts from "../../src/typescript";
 import { BuildMode } from "../../src";
 import { normalizeSlashes } from "../../src/utils";
 
@@ -564,7 +564,8 @@ test("module resolution should not try to resolve require-like functions", () =>
 });
 
 // https://github.com/TypeScriptToLua/TypeScriptToLua/issues/1050
-test("module resolution uses baseURL to resolve imported files", () => {
+// TypeScript 7 removed `baseUrl` and reports TS5102 during config parsing.
+test.skip("module resolution uses baseURL to resolve imported files", () => {
     util.testModule`
         import { foo } from "dep1";
         import { bar } from "dep2";
@@ -684,7 +685,8 @@ test("supports paths configuration", () => {
         .expectToEqual({ foo: 314, bar: 271 });
 });
 
-test("supports complicated paths configuration", () => {
+// This fixture relies on the removed `baseUrl` compiler option.
+test.skip("supports complicated paths configuration", () => {
     // Package root
     const baseProjectPath = path.resolve(__dirname, "module-resolution", "paths-base-tsconfig");
     // myprogram package

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { FunctionVisitor, Visitors } from "../context";
 import { transformElementAccessExpression, transformPropertyAccessExpression, transformQualifiedName } from "./access";
 import { transformBinaryExpression } from "./binary-expression";
@@ -42,6 +42,7 @@ import { transformPostfixUnaryExpression, transformPrefixUnaryExpression } from 
 import { transformVariableStatement } from "./variable-declaration";
 import { transformAwaitExpression } from "./async-await";
 import { transformVoidExpression } from "./void";
+import { transformJsxElement, transformJsxFragment, transformJsxSelfClosingElement } from "./jsx";
 
 const transformEmptyStatement: FunctionVisitor<ts.EmptyStatement> = () => undefined;
 const transformParenthesizedExpression: FunctionVisitor<ts.ParenthesizedExpression> = (node, context) =>
@@ -76,6 +77,9 @@ export const standardVisitors: Visitors = {
     [ts.SyntaxKind.FunctionExpression]: transformFunctionLikeDeclaration,
     [ts.SyntaxKind.Identifier]: transformIdentifierExpression,
     [ts.SyntaxKind.IfStatement]: transformIfStatement,
+    [ts.SyntaxKind.JsxElement]: transformJsxElement,
+    [ts.SyntaxKind.JsxFragment]: transformJsxFragment,
+    [ts.SyntaxKind.JsxSelfClosingElement]: transformJsxSelfClosingElement,
     [ts.SyntaxKind.ImportDeclaration]: transformImportDeclaration,
     [ts.SyntaxKind.ImportEqualsDeclaration]: transformImportEqualsDeclaration,
     [ts.SyntaxKind.ModuleDeclaration]: transformModuleDeclaration,

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { createSerialDiagnosticFactory } from "../utils";
 
 const createDiagnosticFactory = <TArgs extends any[]>(

@@ -1,5 +1,5 @@
 import * as assert from "assert";
-import * as ts from "typescript";
+import * as ts from "../src/typescript";
 import * as tstl from "../src";
 
 declare global {

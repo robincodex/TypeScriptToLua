@@ -25,7 +25,7 @@ exports[`$range invalid use ("const range = $range;"): diagnostics 1`] = `"main.
 exports[`$range invalid use ("const x = $range(1, 10);"): code 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    local x = ____(nil, 1, 10)
+    local x = ____(1, 10)
 end
 return ____exports"
 `;
@@ -37,7 +37,7 @@ exports[`$range invalid use ("const y = [...$range(1, 10)];"): code 1`] = `
 local __TS__Spread = ____lualib.__TS__Spread
 local ____exports = {}
 function ____exports.__main(self)
-    local y = {__TS__Spread(____(nil, 1, 10))}
+    local y = {__TS__Spread(____(1, 10))}
 end
 return ____exports"
 `;
@@ -47,7 +47,7 @@ exports[`$range invalid use ("const y = [...$range(1, 10)];"): diagnostics 1`] =
 exports[`$range invalid use ("for (const i in $range(1, 10, 2)) {}"): code 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    for i in pairs(____(nil, 1, 10, 2)) do
+    for i in pairs(____(1, 10, 2)) do
     end
 end
 return ____exports"
@@ -58,7 +58,7 @@ exports[`$range invalid use ("for (const i in $range(1, 10, 2)) {}"): diagnostic
 exports[`$range invalid use ("for (const i of $range(1, 10, 2) as number[]) {}"): code 1`] = `
 "local ____exports = {}
 function ____exports.__main(self)
-    for ____, i in ipairs(____(nil, 1, 10, 2)) do
+    for ____, i in ipairs(____(1, 10, 2)) do
     end
 end
 return ____exports"
@@ -71,7 +71,7 @@ exports[`$range invalid use ("for (const i of ($range(1, 10, 2))) {}"): code 1`]
 local __TS__Iterator = ____lualib.__TS__Iterator
 local ____exports = {}
 function ____exports.__main(self)
-    for ____, i in __TS__Iterator(____(nil, 1, 10, 2)) do
+    for ____, i in __TS__Iterator(____(1, 10, 2)) do
     end
 end
 return ____exports"

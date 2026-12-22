@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { TransformationContext } from "../context";
 import { LuaLibFeature, importLuaLibFeature } from "../utils/lualib";
 
@@ -50,7 +50,8 @@ function transformBlockWithUsing(
     for (let i = 0; i < statements.length; i++) {
         const statement = statements[i];
         if (isUsingDeclarationList(statement)) {
-            const isAwaitUsing = (statement.declarationList.flags & ts.NodeFlags.AwaitContext) !== 0;
+            const isAwaitUsing =
+                (statement.declarationList.flags & ts.NodeFlags.AwaitUsing) === ts.NodeFlags.AwaitUsing;
 
             if (isAwaitUsing) {
                 importLuaLibFeature(context, LuaLibFeature.UsingAsync);

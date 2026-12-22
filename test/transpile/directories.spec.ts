@@ -1,5 +1,6 @@
+import { jest } from "@jest/globals";
 import * as path from "path";
-import * as ts from "typescript";
+import * as ts from "../../src/typescript";
 import * as tstl from "../../src";
 import { transpileFilesResult } from "./run";
 

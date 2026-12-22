@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../src/typescript";
 import * as tstl from "../../../src";
 
 interface Options {

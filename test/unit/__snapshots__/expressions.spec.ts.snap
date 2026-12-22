@@ -36,602 +36,85 @@ ____exports.__result = 10 - (4 + 5)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("~a"): code 1`] = `
+exports[`Bitop [LuaJIT] ("~a") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.bnot(a)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("~a"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a&=b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a&=b") 1`] = `
 "local ____exports = {}
 a = bit.band(a, b)
 ____exports.__result = a
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a&=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a&b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a&b") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.band(a, b)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a&b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a<<=b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a<<=b") 1`] = `
 "local ____exports = {}
 a = bit.lshift(a, b)
 ____exports.__result = a
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a<<=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a<<b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a<<b") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.lshift(a, b)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a<<b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a>>=b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a>>=b") 1`] = `
 "local ____exports = {}
 a = bit.arshift(a, b)
 ____exports.__result = a
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a>>=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a>>>=b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a>>>=b") 1`] = `
 "local ____exports = {}
 a = bit.rshift(a, b)
 ____exports.__result = a
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a>>>=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a>>>b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a>>>b") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.rshift(a, b)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a>>>b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a>>b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a>>b") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.arshift(a, b)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a>>b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a^=b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a^=b") 1`] = `
 "local ____exports = {}
 a = bit.bxor(a, b)
 ____exports.__result = a
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a^=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a^b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a^b") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.bxor(a, b)
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a^b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a|=b"): code 1`] = `
+exports[`Bitop [LuaJIT] ("a|=b") 1`] = `
 "local ____exports = {}
 a = bit.bor(a, b)
 ____exports.__result = a
 return ____exports"
 `;
 
-exports[`Bitop [5.0] ("a|=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.0] ("a|b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.bor(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.0] ("a|b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.0."`;
-
-exports[`Bitop [5.1] ("~a"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.bnot(a)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("~a"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a&=b"): code 1`] = `
-"local ____exports = {}
-a = bit.band(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a&=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a&b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.band(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a&b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a<<=b"): code 1`] = `
-"local ____exports = {}
-a = bit.lshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a<<=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a<<b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.lshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a<<b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a>>=b"): code 1`] = `
-"local ____exports = {}
-a = bit.arshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a>>=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a>>>=b"): code 1`] = `
-"local ____exports = {}
-a = bit.rshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a>>>=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a>>>b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.rshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a>>>b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a>>b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.arshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a>>b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a^=b"): code 1`] = `
-"local ____exports = {}
-a = bit.bxor(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a^=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a^b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.bxor(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a^b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a|=b"): code 1`] = `
-"local ____exports = {}
-a = bit.bor(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a|=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.1] ("a|b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = bit.bor(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.1] ("a|b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Bitwise operations is/are not supported for target Lua 5.1."`;
-
-exports[`Bitop [5.2] ("~a") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.bnot(a)
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a&=b") 1`] = `
-"local ____exports = {}
-a = bit32.band(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a&b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.band(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a<<=b") 1`] = `
-"local ____exports = {}
-a = bit32.lshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a<<b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.lshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a>>=b") 1`] = `
-"local ____exports = {}
-a = bit32.arshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a>>>=b") 1`] = `
-"local ____exports = {}
-a = bit32.rshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a>>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.rshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.arshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a^=b") 1`] = `
-"local ____exports = {}
-a = bit32.bxor(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a^b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.bxor(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a|=b") 1`] = `
-"local ____exports = {}
-a = bit32.bor(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.2] ("a|b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit32.bor(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("~a") 1`] = `
-"local ____exports = {}
-____exports.__result = ~a
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a&=b") 1`] = `
-"local ____exports = {}
-a = a & b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a&b") 1`] = `
-"local ____exports = {}
-____exports.__result = a & b
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a<<=b") 1`] = `
-"local ____exports = {}
-a = a << b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a<<b") 1`] = `
-"local ____exports = {}
-____exports.__result = a << b
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a>>>=b") 1`] = `
-"local ____exports = {}
-a = (a & 4294967295) >> b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a>>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = (a & 4294967295) >> b
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a^=b") 1`] = `
-"local ____exports = {}
-a = a ~ b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a^b") 1`] = `
-"local ____exports = {}
-____exports.__result = a ~ b
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a|=b") 1`] = `
-"local ____exports = {}
-a = a | b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.3] ("a|b") 1`] = `
-"local ____exports = {}
-____exports.__result = a | b
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("~a") 1`] = `
-"local ____exports = {}
-____exports.__result = ~a
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a&=b") 1`] = `
-"local ____exports = {}
-a = a & b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a&b") 1`] = `
-"local ____exports = {}
-____exports.__result = a & b
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a<<=b") 1`] = `
-"local ____exports = {}
-a = a << b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a<<b") 1`] = `
-"local ____exports = {}
-____exports.__result = a << b
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a>>>=b") 1`] = `
-"local ____exports = {}
-a = (a & 4294967295) >> b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a>>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = (a & 4294967295) >> b
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a^=b") 1`] = `
-"local ____exports = {}
-a = a ~ b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a^b") 1`] = `
-"local ____exports = {}
-____exports.__result = a ~ b
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a|=b") 1`] = `
-"local ____exports = {}
-a = a | b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.4] ("a|b") 1`] = `
-"local ____exports = {}
-____exports.__result = a | b
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("~a") 1`] = `
-"local ____exports = {}
-____exports.__result = ~a
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a&=b") 1`] = `
-"local ____exports = {}
-a = a & b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a&b") 1`] = `
-"local ____exports = {}
-____exports.__result = a & b
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a<<=b") 1`] = `
-"local ____exports = {}
-a = a << b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a<<b") 1`] = `
-"local ____exports = {}
-____exports.__result = a << b
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a>>>=b") 1`] = `
-"local ____exports = {}
-a = (a & 4294967295) >> b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a>>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = (a & 4294967295) >> b
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a^=b") 1`] = `
-"local ____exports = {}
-a = a ~ b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a^b") 1`] = `
-"local ____exports = {}
-____exports.__result = a ~ b
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a|=b") 1`] = `
-"local ____exports = {}
-a = a | b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [5.5] ("a|b") 1`] = `
-"local ____exports = {}
-____exports.__result = a | b
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("~a") 1`] = `
-"local ____exports = {}
-____exports.__result = bit.bnot(a)
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a&=b") 1`] = `
-"local ____exports = {}
-a = bit.band(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a&b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit.band(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a<<=b") 1`] = `
-"local ____exports = {}
-a = bit.lshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a<<b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit.lshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a>>=b") 1`] = `
-"local ____exports = {}
-a = bit.arshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a>>>=b") 1`] = `
-"local ____exports = {}
-a = bit.rshift(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a>>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit.rshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a>>b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit.arshift(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a^=b") 1`] = `
-"local ____exports = {}
-a = bit.bxor(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a^b") 1`] = `
-"local ____exports = {}
-____exports.__result = bit.bxor(a, b)
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a|=b") 1`] = `
-"local ____exports = {}
-a = bit.bor(a, b)
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Bitop [JIT] ("a|b") 1`] = `
+exports[`Bitop [LuaJIT] ("a|b") 1`] = `
 "local ____exports = {}
 ____exports.__result = bit.bor(a, b)
 return ____exports"
@@ -748,37 +231,3 @@ exports[`Undefined Expression 1`] = `
 ____exports.__result = nil
 return ____exports"
 `;
-
-exports[`Unsupported bitop 5.3 ("a>>=b"): code 1`] = `
-"local ____exports = {}
-a = a >> b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Unsupported bitop 5.3 ("a>>=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Signed right shift \`>>\` is not supported on Lua 5.3+: Lua's native \`>>\` is logical (zero-fill) on 64-bit integers, with no built-in arithmetic shift. Use \`>>>\` if you don't need sign extension, or write your own helper."`;
-
-exports[`Unsupported bitop 5.3 ("a>>b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = a >> b
-return ____exports"
-`;
-
-exports[`Unsupported bitop 5.3 ("a>>b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Signed right shift \`>>\` is not supported on Lua 5.3+: Lua's native \`>>\` is logical (zero-fill) on 64-bit integers, with no built-in arithmetic shift. Use \`>>>\` if you don't need sign extension, or write your own helper."`;
-
-exports[`Unsupported bitop 5.4 ("a>>=b"): code 1`] = `
-"local ____exports = {}
-a = a >> b
-____exports.__result = a
-return ____exports"
-`;
-
-exports[`Unsupported bitop 5.4 ("a>>=b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Signed right shift \`>>\` is not supported on Lua 5.3+: Lua's native \`>>\` is logical (zero-fill) on 64-bit integers, with no built-in arithmetic shift. Use \`>>>\` if you don't need sign extension, or write your own helper."`;
-
-exports[`Unsupported bitop 5.4 ("a>>b"): code 1`] = `
-"local ____exports = {}
-____exports.__result = a >> b
-return ____exports"
-`;
-
-exports[`Unsupported bitop 5.4 ("a>>b"): diagnostics 1`] = `"main.ts(1,25): error TSTL: Signed right shift \`>>\` is not supported on Lua 5.3+: Lua's native \`>>\` is logical (zero-fill) on 64-bit integers, with no built-in arithmetic shift. Use \`>>>\` if you don't need sign extension, or write your own helper."`;

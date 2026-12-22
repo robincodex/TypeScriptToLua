@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import { createSerialDiagnosticFactory, createDiagnosticFactoryWithCode } from "../utils";
 
 export const tstlOptionsAreMovingToTheTstlObject = createSerialDiagnosticFactory((tstl: Record<string, any>) => ({

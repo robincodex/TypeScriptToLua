@@ -1,5 +1,5 @@
-import assert = require("assert");
-import * as ts from "typescript";
+import assert from "assert";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { TransformationContext, tempSymbolId } from "../context";
 import { LuaLibFeature, transformLuaLibFunction } from "../utils/lualib";

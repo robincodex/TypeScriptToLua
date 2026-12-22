@@ -1,4 +1,5 @@
 import * as path from "path";
+import * as fs from "fs";
 import { EmitHost } from "./transpilation";
 import * as lua from "./LuaAST";
 import { LuaTarget } from "./CompilerOptions";
@@ -125,6 +126,7 @@ export enum LuaLibFeature {
     Unpack = "Unpack",
     Using = "Using",
     UsingAsync = "UsingAsync",
+    Pairs = "Pairs",
 }
 
 export interface LuaLibFeatureInfo {
@@ -135,8 +137,14 @@ export interface LuaLibFeatureInfo {
 export type LuaLibModulesInfo = Record<LuaLibFeature, LuaLibFeatureInfo>;
 
 export function resolveLuaLibDir(luaTarget: LuaTarget) {
-    const luaLibDir = luaTarget === LuaTarget.Lua50 ? "5.0" : "universal";
-    return path.resolve(__dirname, path.join("..", "dist", "lualib", luaLibDir));
+    // Jest loads the TypeScript sources as ES modules, where Node does not
+    // provide `__dirname`. The built CommonJS package still has it available.
+    const moduleDirectory = typeof __dirname === "string" ? __dirname : path.resolve(process.cwd(), "dist");
+    const bundledDirectory = path.resolve(moduleDirectory, path.join("..", "dist", "lualib", "universal"));
+    if (fs.existsSync(path.join(bundledDirectory, "lualib_bundle.lua"))) {
+        return bundledDirectory;
+    }
+    return path.resolve(process.cwd(), "dist", "lualib", "universal");
 }
 
 export const luaLibModulesInfoFileName = "lualib_module_info.json";

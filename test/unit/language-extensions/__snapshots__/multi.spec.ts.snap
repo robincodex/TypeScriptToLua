@@ -29,7 +29,7 @@ exports[`disallow LuaMultiReturn non-numeric access: diagnostics 1`] = `"main.ts
 
 exports[`disallow LuaMultiReturn non-numeric access: diagnostics 2`] = `"main.ts(7,16): error TSTL: The LuaMultiReturn type can only be accessed via an element access expression of a numeric type."`;
 
-exports[`invalid $multi call ($multi()): code 1`] = `"____(_G)"`;
+exports[`invalid $multi call ($multi()): code 1`] = `"____()"`;
 
 exports[`invalid $multi call ($multi()): diagnostics 1`] = `"main.ts(2,9): error TSTL: The $multi function must be called in a return statement."`;
 
@@ -38,9 +38,9 @@ exports[`invalid $multi call ($multi): code 1`] = `"local ____ = ____"`;
 exports[`invalid $multi call ($multi): diagnostics 1`] = `"main.ts(2,9): error TSTL: The $multi function must be called in a return statement."`;
 
 exports[`invalid $multi call (([a] = $multi(1)) => {}): code 1`] = `
-"local function ____(____, ____bindingPattern0)
+"local function ____(____bindingPattern0)
     if ____bindingPattern0 == nil then
-        ____bindingPattern0 = {____(_G, 1)}
+        ____bindingPattern0 = {____(1)}
     end
     local a = ____bindingPattern0[1]
 end"
@@ -53,7 +53,7 @@ exports[`invalid $multi call (({ $multi });): code 1`] = `"local ____ = {["$mult
 exports[`invalid $multi call (({ $multi });): diagnostics 1`] = `"main.ts(2,12): error TSTL: The $multi function must be called in a return statement."`;
 
 exports[`invalid $multi call (const [a = 0] = $multi()): code 1`] = `
-"a = ____(_G)
+"a = ____()
 if a == nil then
     a = 0
 end"
@@ -61,11 +61,11 @@ end"
 
 exports[`invalid $multi call (const [a = 0] = $multi()): diagnostics 1`] = `"main.ts(2,25): error TSTL: The $multi function must be called in a return statement."`;
 
-exports[`invalid $multi call (const {} = $multi();): code 1`] = `"local ____temp_0 = {{____(_G)}}"`;
+exports[`invalid $multi call (const {} = $multi();): code 1`] = `"local ____temp_0 = {{____()}}"`;
 
 exports[`invalid $multi call (const {} = $multi();): diagnostics 1`] = `"main.ts(2,20): error TSTL: The $multi function must be called in a return statement."`;
 
-exports[`invalid $multi call (const a = $multi();): code 1`] = `"a = {____(_G)}"`;
+exports[`invalid $multi call (const a = $multi();): code 1`] = `"a = {____()}"`;
 
 exports[`invalid $multi call (const a = $multi();): diagnostics 1`] = `"main.ts(2,19): error TSTL: The $multi function must be called in a return statement."`;
 
@@ -82,7 +82,7 @@ exports[`invalid direct $multi function use (const [a = 1] = $multi()): code 1`]
 local function multi(self, ...)
     return ...
 end
-local a = ____(nil)
+local a = ____()
 if a == nil then
     a = 1
 end
@@ -97,7 +97,7 @@ exports[`invalid direct $multi function use (const [a = 1] = $multi(2)): code 1`
 local function multi(self, ...)
     return ...
 end
-local a = ____(nil, 2)
+local a = ____(2)
 if a == nil then
     a = 1
 end
@@ -112,7 +112,7 @@ exports[`invalid direct $multi function use (const [a] = $multi()): code 1`] = `
 local function multi(self, ...)
     return ...
 end
-local a = ____(nil)
+local a = ____()
 ____exports.a = a
 return ____exports"
 `;
@@ -124,7 +124,7 @@ exports[`invalid direct $multi function use (const [a] = $multi(1)): code 1`] = 
 local function multi(self, ...)
     return ...
 end
-local a = ____(nil, 1)
+local a = ____(1)
 ____exports.a = a
 return ____exports"
 `;
@@ -137,7 +137,7 @@ local function multi(self, ...)
     return ...
 end
 local _ = nil
-local a = ____(nil, 1)
+local a = ____(1)
 ____exports.a = a
 return ____exports"
 `;
@@ -150,10 +150,7 @@ local function multi(self, ...)
     return ...
 end
 local ar = {1}
-local a = ____(
-    nil,
-    table.unpack(ar)
-)
+local a = ____(unpack(ar))
 ____exports.a = a
 return ____exports"
 `;
@@ -167,7 +164,7 @@ local function multi(self, ...)
 end
 local a
 do
-    local ____temp_0 = {____(nil, 1, 2)}
+    local ____temp_0 = {____(1, 2)}
     a = ____temp_0[1]
     ____exports.a = a
     while false do
@@ -187,7 +184,7 @@ local function multi(self, ...)
 end
 local a
 do
-    local a = ____(nil, 1, 2)
+    local a = ____(1, 2)
     while false do
         local ____ = 1
     end
@@ -204,7 +201,7 @@ local function multi(self, ...)
     return ...
 end
 local a
-local ____temp_0 = {____(nil, 1)}
+local ____temp_0 = {____(1)}
 a = ____temp_0[1]
 ____exports.a = a
 if ____temp_0 then
@@ -223,7 +220,7 @@ local function multi(self, ...)
     return ...
 end
 local a
-local ____temp_0 = {____(nil)}
+local ____temp_0 = {____()}
 a = ____temp_0[1]
 ____exports.a = a
 ____exports.a = a

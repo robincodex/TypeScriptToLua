@@ -99,6 +99,6 @@ test.each(["clear()", "keys()", "values()", "entries()", "forEach(() => {})"])(
     call => {
         const testBuilder = util.testFunction(`(new WeakMap() as any).${call}`);
         const luaResult = testBuilder.getLuaExecutionResult();
-        expect(luaResult.message).toContain("attempt to call a nil value");
+        expect(luaResult.message).toMatch(/attempt to call (?:a nil value|method '.+' \(a nil value\))/);
     }
 );

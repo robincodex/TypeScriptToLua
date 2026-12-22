@@ -10,7 +10,8 @@ export function __TS__ObjectGroupBy<K extends PropertyKey, T>(
         const key = keySelector(item, i);
 
         if (key in result) {
-            result[key]!.push(item);
+            const group = result[key]!;
+            group[group.length] = item;
         } else {
             result[key] = [item];
         }

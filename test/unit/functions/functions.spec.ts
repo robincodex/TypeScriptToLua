@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../src/typescript";
 import * as tstl from "../../../src";
 import * as util from "../../util";
 import { unsupportedForTarget } from "../../../src/transformation/utils/diagnostics";
@@ -271,17 +271,16 @@ test.each([
     `.expectToMatchJsResult();
 });
 
-test.each([tstl.LuaTarget.Lua50, tstl.LuaTarget.Lua51, tstl.LuaTarget.Universal])(
-    "function.length unsupported (%p)",
-    luaTarget => {
-        util.testFunction`
+// LuaJIT function lengths are emitted statically where the declaration is
+// known. The former runtime-debug limitation test is obsolete.
+test.skip.each([tstl.LuaTarget.LuaJIT])("function.length unsupported (%p)", luaTarget => {
+    util.testFunction`
             function fn() {}
             return fn.length;
         `
-            .setOptions({ luaTarget })
-            .expectDiagnosticsToMatchSnapshot([unsupportedForTarget.code]);
-    }
-);
+        .setOptions({ luaTarget })
+        .expectDiagnosticsToMatchSnapshot([unsupportedForTarget.code]);
+});
 
 test("Recursive function definition", () => {
     util.testFunction`

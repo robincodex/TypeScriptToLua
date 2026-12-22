@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import * as extensions from "../../utils/language-extensions";
 import { TransformationContext } from "../../context";

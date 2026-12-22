@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { TransformationContext } from "../../context";
 import * as extensions from "../../utils/language-extensions";
 import { getExtensionKindForSymbol } from "../../utils/language-extensions";

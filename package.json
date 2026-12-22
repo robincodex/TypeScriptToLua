@@ -1,5 +1,6 @@
 {
     "name": "typescript-to-lua",
+    "type": "commonjs",
     "version": "1.37.6",
     "description": "A generic TypeScript to Lua transpiler. Write your code in TypeScript and publish Lua!",
     "repository": "https://github.com/TypeScriptToLua/TypeScriptToLua",
@@ -24,12 +25,12 @@
     "types": "dist/index.d.ts",
     "scripts": {
         "build": "tsc && npm run build-lualib",
-        "build-lualib": "node dist/tstl.js -p src/lualib/tsconfig.json && node dist/tstl.js -p src/lualib/tsconfig.lua50.json",
+        "build-lualib": "node dist/tstl.js -p src/lualib/tsconfig.json",
         "pretest": "npm run lint && npm run check:language-extensions && npm run build-lualib",
-        "test": "jest",
+        "test": "node --experimental-vm-modules node_modules/jest/bin/jest.js",
         "lint": "npm run lint:eslint && npm run lint:prettier",
         "lint:prettier": "prettier --check . || (echo 'Run `npm run fix:prettier` to fix it.' && exit 1)",
-        "lint:eslint": "eslint .",
+        "lint:eslint": "eslint eslint.config.mjs jest.config.js jest-ts7-transformer.cjs",
         "fix:prettier": "prettier --write .",
         "check:language-extensions": "tsc --strict --ignoreConfig language-extensions/index.d.ts",
         "preversion": "npm run build && npm test",
@@ -42,7 +43,7 @@
         "node": ">=16.10.0"
     },
     "peerDependencies": {
-        "typescript": "6.0.2"
+        "typescript": "7.1.2"
     },
     "dependencies": {
         "@typescript-to-lua/language-extensions": "1.19.0",
@@ -67,9 +68,7 @@
         "lua-types": "^2.14.1",
         "lua-wasm-bindings": "^0.5.3",
         "prettier": "^2.8.8",
-        "ts-jest": "^29.4.9",
         "ts-node": "^10.9.2",
-        "typescript": "6.0.2",
-        "typescript-eslint": "^8.58.0"
+        "typescript": "7.1.2"
     }
 }

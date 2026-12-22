@@ -1,17 +1,5 @@
 // Jest Snapshot v1, https://goo.gl/fbAQLP
 
-exports[`Luau-specific Transformation (luauSpecificTransformations) 1`] = `
-"t = if true then "is true" else "is false"
-while false do
-    continue
-end
-repeat
-    do
-        continue
-    end
-until not false"
-`;
-
 exports[`Transformation (blockScopeVariables) 1`] = `
 "do
     local a = 1
@@ -287,11 +275,12 @@ end"
 exports[`Transformation (topLevelVariables) 1`] = `
 "obj = {value1 = 1, value2 = 2}
 value1 = obj.value1
-value2 = obj.value2
+local ____obj_0 = obj
+value2 = ____obj_0.value2
 obj2 = {value3 = 1, value4 = 2}
 value3 = obj2.value3
-local ____obj2_0 = obj2
-value4 = ____obj2_0.value4
+local ____obj2_1 = obj2
+value4 = ____obj2_1.value4
 function fun1(self)
 end
 fun2 = function()

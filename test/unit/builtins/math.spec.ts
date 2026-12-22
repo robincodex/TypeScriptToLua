@@ -84,20 +84,9 @@ test.each([
 
 // LuaLib Atan2
 const expectMathAtan2: util.TapCallback = builder => expect(builder.getMainLuaCodeChunk()).toContain("math.atan2(");
-const expectMathAtan: util.TapCallback = builder => expect(builder.getMainLuaCodeChunk()).toContain("math.atan(");
-const expectLualibMathAtan2: util.TapCallback = builder =>
-    expect(builder.getMainLuaCodeChunk()).toContain("__TS__MathAtan2(");
 
 util.testEachVersion("Math.atan2", () => util.testExpression`Math.atan2(4, 5)`, {
-    [tstl.LuaTarget.Universal]: builder => builder.tap(expectLualibMathAtan2),
     [tstl.LuaTarget.LuaJIT]: builder => builder.tap(expectMathAtan2),
-    [tstl.LuaTarget.Lua50]: builder => builder.tap(expectMathAtan2),
-    [tstl.LuaTarget.Lua51]: builder => builder.tap(expectMathAtan2),
-    [tstl.LuaTarget.Lua52]: builder => builder.tap(expectMathAtan2),
-    [tstl.LuaTarget.Lua53]: builder => builder.tap(expectMathAtan),
-    [tstl.LuaTarget.Lua54]: builder => builder.tap(expectMathAtan),
-    [tstl.LuaTarget.Lua55]: builder => builder.tap(expectMathAtan),
-    [tstl.LuaTarget.Luau]: builder => builder.tap(expectMathAtan2),
 });
 
 util.testEachVersion(

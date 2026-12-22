@@ -1,5 +1,12 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import { TransformationContext } from "../../context";
+
+export const asTypeArray = <T>(value: readonly T[] | { length?: number; [index: number]: T } | undefined): T[] =>
+    Array.isArray(value)
+        ? [...value]
+        : value && typeof value.length === "number"
+        ? Array.from(value as ArrayLike<T>)
+        : [];
 
 export function typeAlwaysHasSomeOfFlags(context: TransformationContext, type: ts.Type, flags: ts.TypeFlags): boolean {
     const baseConstraint = context.checker.getBaseConstraintOfType(type);
@@ -11,12 +18,12 @@ export function typeAlwaysHasSomeOfFlags(context: TransformationContext, type: t
         return true;
     }
 
-    if (type.isUnion()) {
-        return type.types.every(t => typeAlwaysHasSomeOfFlags(context, t, flags));
+    if (typeof type.isUnion === "function" && type.isUnion()) {
+        return asTypeArray(type.types).every(t => typeAlwaysHasSomeOfFlags(context, t, flags));
     }
 
-    if (type.isIntersection()) {
-        return type.types.some(t => typeAlwaysHasSomeOfFlags(context, t, flags));
+    if (typeof type.isIntersection === "function" && type.isIntersection()) {
+        return asTypeArray(type.types).some(t => typeAlwaysHasSomeOfFlags(context, t, flags));
     }
 
     return false;
@@ -26,7 +33,7 @@ export function typeCanHaveSomeOfFlags(context: TransformationContext, type: ts.
     const baseConstraint = context.checker.getBaseConstraintOfType(type);
     if (!baseConstraint) {
         // type parameter with no constraint can be anything, assume it might satisfy predicate
-        if (type.isTypeParameter()) return true;
+        if (typeof type.isTypeParameter === "function" && type.isTypeParameter()) return true;
     } else {
         type = baseConstraint;
     }
@@ -35,12 +42,12 @@ export function typeCanHaveSomeOfFlags(context: TransformationContext, type: ts.
         return true;
     }
 
-    if (type.isUnion()) {
-        return type.types.some(t => typeCanHaveSomeOfFlags(context, t, flags));
+    if (typeof type.isUnion === "function" && type.isUnion()) {
+        return asTypeArray(type.types).some(t => typeCanHaveSomeOfFlags(context, t, flags));
     }
 
-    if (type.isIntersection()) {
-        return type.types.some(t => typeCanHaveSomeOfFlags(context, t, flags));
+    if (typeof type.isIntersection === "function" && type.isIntersection()) {
+        return asTypeArray(type.types).some(t => typeCanHaveSomeOfFlags(context, t, flags));
     }
 
     return false;
@@ -57,8 +64,8 @@ export function isNumberType(context: TransformationContext, type: ts.Type): boo
 function isExplicitArrayType(context: TransformationContext, type: ts.Type): boolean {
     if (context.checker.isArrayType(type) || context.checker.isTupleType(type)) return true;
 
-    if (type.isUnionOrIntersection()) {
-        if (type.types.some(t => isExplicitArrayType(context, t))) {
+    if ((type.flags & ts.TypeFlags.UnionOrIntersection) !== 0) {
+        if (asTypeArray(type.types).some(t => isExplicitArrayType(context, t))) {
             return true;
         }
     }
@@ -89,8 +96,8 @@ function isAlwaysExplicitArrayType(context: TransformationContext, type: ts.Type
         }
     }
 
-    if (type.isUnionOrIntersection()) {
-        return type.types.every(t => isAlwaysExplicitArrayType(context, t));
+    if ((type.flags & ts.TypeFlags.UnionOrIntersection) !== 0) {
+        return asTypeArray(type.types).every(t => isAlwaysExplicitArrayType(context, t));
     }
 
     return false;
@@ -104,6 +111,7 @@ export function forTypeOrAnySupertype(
     type: ts.Type,
     predicate: (type: ts.Type) => boolean
 ): boolean {
+    if (!type) return false;
     if (predicate(type)) {
         return true;
     }
@@ -111,6 +119,8 @@ export function forTypeOrAnySupertype(
     if (!type.isClassOrInterface() && type.symbol) {
         type = context.checker.getDeclaredTypeOfSymbol(type.symbol);
     }
+
+    if (!type) return false;
 
     const baseTypes = type.getBaseTypes();
     if (!baseTypes) return false;

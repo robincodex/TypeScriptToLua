@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { assertNever } from "../../../utils";
 import { TransformationContext } from "../../context";

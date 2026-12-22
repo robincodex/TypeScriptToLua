@@ -1,6 +1,6 @@
 import * as util from "../util";
 import { TestBuilder } from "../util";
-import { JsxEmit } from "typescript";
+import { JsxEmit } from "../../src/typescript";
 import { unsupportedJsxEmit } from "../../src/transpilation/diagnostics";
 import { unsupportedNodeKind } from "../../src/transformation/utils/diagnostics";
 

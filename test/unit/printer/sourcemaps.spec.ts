@@ -335,7 +335,7 @@ test("loadstring sourceMapTraceback gives traceback", () => {
             return trace;
         }
         return bar();`,
-        { sourceMapTraceback: true, luaTarget: LuaTarget.Lua51 }
+        { sourceMapTraceback: true, luaTarget: LuaTarget.LuaJIT }
     ).file?.lua;
 
     const builder = util.testModule`
@@ -343,7 +343,7 @@ test("loadstring sourceMapTraceback gives traceback", () => {
         return loadstring(luaCode, "foo.lua")();
     `
         .setTsHeader("declare function loadstring(this: void, string: string, chunkname: string): () => unknown")
-        .setOptions({ sourceMapTraceback: true, luaTarget: LuaTarget.Lua51 });
+        .setOptions({ sourceMapTraceback: true, luaTarget: LuaTarget.LuaJIT });
 
     const traceback = builder.getLuaExecutionResult();
     expect(traceback).toContain("foo.ts");

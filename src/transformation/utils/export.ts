@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { createModuleLocalName } from "../visitors/namespace";
@@ -21,7 +21,11 @@ export function hasExportModifier(node: ts.Node): boolean {
 }
 
 export function shouldBeExported(node: ts.Node): boolean {
-    if (hasExportModifier(node)) {
+    const variableStatement =
+        ts.isVariableDeclaration(node) && node.parent?.parent && ts.isVariableStatement(node.parent.parent)
+            ? node.parent.parent
+            : undefined;
+    if (hasExportModifier(node) || (variableStatement !== undefined && hasExportModifier(variableStatement))) {
         // Don't export if we're inside a namespace (module declaration)
         return ts.findAncestor(node, ts.isModuleDeclaration) === undefined;
     }
@@ -63,22 +67,67 @@ export function getIdentifierExportScope(
 }
 
 function isGlobalAugmentation(module: ts.ModuleDeclaration): boolean {
-    return (module.flags & ts.NodeFlags.GlobalAugmentation) !== 0;
+    return ts.isIdentifier(module.name) && module.name.text === "global";
 }
 
 export function getSymbolExportScope(
     context: TransformationContext,
     symbol: ts.Symbol
 ): ts.SourceFile | ts.ModuleDeclaration | undefined {
-    const exportedDeclaration = getExportedSymbolDeclaration(symbol);
+    // TS7 keeps `export` on the containing VariableStatement for exported
+    // variables, while the symbol declaration itself is the VariableDeclaration.
+    // A symbol present in its parent export table is therefore also an export.
+    const exportedDeclaration =
+        getExportedSymbolDeclaration(symbol) ??
+        (symbol.parent?.exports?.get(symbol.name) === symbol ? symbol.getDeclarations()?.[0] : undefined);
     if (!exportedDeclaration) {
         return undefined;
     }
 
-    const scope = findFirstNodeAbove(
+    let scope = findFirstNodeAbove(
         exportedDeclaration,
         (n): n is ts.SourceFile | ts.ModuleDeclaration => ts.isSourceFile(n) || ts.isModuleDeclaration(n)
     );
+    if (!scope && symbol.parent) {
+        const parentSourceFile = symbol.parent.getDeclarations()?.find(ts.isSourceFile);
+        if (parentSourceFile) {
+            scope = context.program
+                .getSourceFiles()
+                .find(
+                    file =>
+                        file.fileName === parentSourceFile.fileName || file.fileName.endsWith(parentSourceFile.fileName)
+                );
+        }
+    }
+    // TypeScript 7 declaration handles resolve to detached nodes without a
+    // parent chain. Recover the namespace from the symbol's parent declaration
+    // and its source span when that happens.
+    if (!scope && symbol.parent) {
+        const parentDeclaration = symbol.parent.getDeclarations()?.find(ts.isModuleDeclaration);
+        const sourceFileName = parentDeclaration?.getSourceFile?.().fileName;
+        if (parentDeclaration && sourceFileName) {
+            const sourceFile = context.program
+                .getSourceFiles()
+                .find(file => file.fileName === sourceFileName || file.fileName.endsWith(sourceFileName));
+            if (sourceFile) {
+                const findScope = (node: ts.Node): ts.ModuleDeclaration | undefined => {
+                    if (
+                        ts.isModuleDeclaration(node) &&
+                        node.pos === parentDeclaration.pos &&
+                        node.end === parentDeclaration.end
+                    ) {
+                        return node;
+                    }
+                    let found: ts.ModuleDeclaration | undefined;
+                    node.forEachChild(child => {
+                        found ??= findScope(child);
+                    });
+                    return found;
+                };
+                scope = findScope(sourceFile);
+            }
+        }
+    }
     if (!scope) {
         return undefined;
     }

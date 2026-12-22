@@ -5,7 +5,7 @@ import { __TS__Promise, PromiseState } from "./Promise";
 export function __TS__PromiseAll<T>(this: void, iterable: Iterable<T | PromiseLike<T>>): Promise<T[]> {
     const results: T[] = [];
 
-    const toResolve = new LuaTable<number, PromiseLike<T>>();
+    const toResolve: Array<PromiseLike<T> | undefined> = [];
     let numToResolve = 0;
 
     let i = 0;
@@ -20,7 +20,7 @@ export function __TS__PromiseAll<T>(this: void, iterable: Iterable<T | PromiseLi
             } else {
                 // If value is a pending promise, add it to the list of pending promises
                 numToResolve++;
-                toResolve.set(i, item);
+                toResolve[i] = item;
             }
         } else {
             // If value is not a promise, add it to the results array
@@ -35,22 +35,26 @@ export function __TS__PromiseAll<T>(this: void, iterable: Iterable<T | PromiseLi
     }
 
     return new Promise((resolve, reject) => {
-        for (const [index, promise] of pairs(toResolve)) {
-            promise.then(
-                data => {
-                    // When resolved, store value in results array
-                    results[index] = data;
-                    numToResolve--;
-                    if (numToResolve === 0) {
-                        // If there are no more promises to resolve, resolve with our filled results  array
-                        resolve(results);
+        for (let index = 0; index < i; index++) {
+            const promise = toResolve[index];
+            const currentIndex = index;
+            if (promise) {
+                promise.then(
+                    data => {
+                        // When resolved, store value in results array
+                        results[currentIndex] = data;
+                        numToResolve--;
+                        if (numToResolve === 0) {
+                            // If there are no more promises to resolve, resolve with our filled results  array
+                            resolve(results);
+                        }
+                    },
+                    reason => {
+                        // When rejected, immediately reject the returned promise
+                        reject(reason);
                     }
-                },
-                reason => {
-                    // When rejected, immediately reject the returned promise
-                    reject(reason);
-                }
-            );
+                );
+            }
         }
     });
 }

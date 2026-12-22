@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { transformBuiltinPropertyAccessExpression } from "../builtins";
 import { FunctionVisitor, TransformationContext } from "../context";
@@ -22,7 +22,7 @@ import {
     isOptionalContinuation,
     captureThisValue,
 } from "./optional-chaining";
-import { SyntaxKind } from "typescript";
+import { SyntaxKind } from "../../typescript";
 import { getCustomNameFromSymbol } from "./identifier";
 import { getSymbolExportScope, isSymbolExported } from "../utils/export";
 

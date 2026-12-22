@@ -8,7 +8,7 @@ export function __TS__PromiseAllSettled<T>(
 ): Promise<Array<PromiseSettledResult<T extends PromiseLike<infer U> ? U : T>>> {
     const results: Array<PromiseSettledResult<T extends PromiseLike<infer U> ? U : T>> = [];
 
-    const toResolve = new LuaTable<number, PromiseLike<T>>();
+    const toResolve: Array<PromiseLike<T> | undefined> = [];
     let numToResolve = 0;
 
     let i = 0;
@@ -23,7 +23,7 @@ export function __TS__PromiseAllSettled<T>(
             } else {
                 // If value is a pending promise, add it to the list of pending promises
                 numToResolve++;
-                toResolve.set(i, item);
+                toResolve[i] = item;
             }
         } else {
             // If value is not a promise, add it to the results as fulfilled PromiseSettledResult
@@ -38,27 +38,31 @@ export function __TS__PromiseAllSettled<T>(
     }
 
     return new Promise(resolve => {
-        for (const [index, promise] of pairs(toResolve)) {
-            promise.then(
-                data => {
-                    // When resolved, add a fulfilled PromiseSettledResult
-                    results[index] = { status: "fulfilled", value: data as any };
-                    numToResolve--;
-                    if (numToResolve === 0) {
-                        // If there are no more promises to resolve, resolve with our filled results array
-                        resolve(results);
+        for (let index = 0; index < i; index++) {
+            const promise = toResolve[index];
+            const currentIndex = index;
+            if (promise) {
+                promise.then(
+                    data => {
+                        // When resolved, add a fulfilled PromiseSettledResult
+                        results[currentIndex] = { status: "fulfilled", value: data as any };
+                        numToResolve--;
+                        if (numToResolve === 0) {
+                            // If there are no more promises to resolve, resolve with our filled results array
+                            resolve(results);
+                        }
+                    },
+                    reason => {
+                        // When resolved, add a rejected PromiseSettledResult
+                        results[currentIndex] = { status: "rejected", reason };
+                        numToResolve--;
+                        if (numToResolve === 0) {
+                            // If there are no more promises to resolve, resolve with our filled results array
+                            resolve(results);
+                        }
                     }
-                },
-                reason => {
-                    // When resolved, add a rejected PromiseSettledResult
-                    results[index] = { status: "rejected", reason };
-                    numToResolve--;
-                    if (numToResolve === 0) {
-                        // If there are no more promises to resolve, resolve with our filled results array
-                        resolve(results);
-                    }
-                }
-            );
+                );
+            }
         }
     });
 }

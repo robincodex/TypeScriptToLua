@@ -1,9 +1,9 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { LuaLibFeature, LuaTarget } from "../..";
 import * as lua from "../../LuaAST";
 import { FunctionVisitor, TransformationContext } from "../context";
-import { unsupportedForTarget, unsupportedForTargetButOverrideAvailable } from "../utils/diagnostics";
 import { createUnpackCall } from "../utils/lua-ast";
+import { unsupportedForTarget } from "../utils/diagnostics";
 import { transformLuaLibFunction } from "../utils/lualib";
 import { findTryScopesBefore, Scope, ScopeType } from "../utils/scope";
 import { isInAsyncFunction, isInGeneratorFunction } from "../utils/typescript";
@@ -16,21 +16,6 @@ import { createReturnStatement } from "./return";
 
 const transformAsyncTry: FunctionVisitor<ts.TryStatement> = (statement, context) => {
     const [tryBlock, tryScope] = transformScopeBlock(context, statement.tryBlock, ScopeType.Try);
-
-    if (
-        (context.options.luaTarget === LuaTarget.Lua50 || context.options.luaTarget === LuaTarget.Lua51) &&
-        !context.options.lua51AllowTryCatchInAsyncAwait
-    ) {
-        context.diagnostics.push(
-            unsupportedForTargetButOverrideAvailable(
-                statement,
-                "try/catch inside async functions",
-                LuaTarget.Lua51,
-                "lua51AllowTryCatchInAsyncAwait"
-            )
-        );
-        return tryBlock.statements;
-    }
 
     // __TS__AsyncAwaiter(<try block>)
     const awaiter = wrapInAsyncAwaiter(context, tryBlock.statements, false);
@@ -45,9 +30,6 @@ const transformAsyncTry: FunctionVisitor<ts.TryStatement> = (statement, context)
         // ____try = ____try.catch(<catch function>)
         const [catchFunction, cScope] = transformCatchClause(context, statement.catchClause);
         catchScope = cScope;
-        if (catchFunction.params) {
-            catchFunction.params.unshift(lua.createAnonymousIdentifier());
-        }
 
         const catchBodyStatements = catchFunction.body ? catchFunction.body.statements : [];
         const asyncWrappedCatch = wrapInAsyncAwaiter(context, [...catchBodyStatements], false);
@@ -117,17 +99,15 @@ export const transformTryStatement: FunctionVisitor<ts.TryStatement> = (statemen
         return transformAsyncTry(statement, context);
     }
 
-    const [tryBlock, tryScope] = transformScopeBlock(context, statement.tryBlock, ScopeType.Try);
-
-    if (
-        (context.options.luaTarget === LuaTarget.Lua50 || context.options.luaTarget === LuaTarget.Lua51) &&
-        isInGeneratorFunction(statement)
-    ) {
+    if (isInGeneratorFunction(statement)) {
         context.diagnostics.push(
-            unsupportedForTarget(statement, "try/catch inside generator functions", LuaTarget.Lua51)
+            unsupportedForTarget(statement, "try/catch inside generator functions", LuaTarget.LuaJIT)
         );
+        const [tryBlock] = transformScopeBlock(context, statement.tryBlock, ScopeType.Try);
         return tryBlock.statements;
     }
+
+    const [tryBlock, tryScope] = transformScopeBlock(context, statement.tryBlock, ScopeType.Try);
 
     const tryResultIdentifier = lua.createIdentifier("____try");
     const returnValueIdentifier = lua.createIdentifier("____returnValue");

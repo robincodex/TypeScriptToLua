@@ -1,4 +1,4 @@
-import * as fs from "fs-extra";
+import fs from "fs-extra";
 import * as os from "os";
 import * as path from "path";
 import { locateConfigFile, parseConfigFileWithSystem } from "../../src/cli/tsconfig";
@@ -95,21 +95,21 @@ describe("errors", () => {
 describe("tsconfig extends", () => {
     test("correctly merges extended tsconfig files", () => {
         const parsedConfig = parseConfigFileWithSystem(path.join(__dirname, "tsconfig", "tsconfig.json"));
-        expect(parsedConfig.options).toMatchObject({ luaTarget: "5.3", noHeader: true });
+        expect(parsedConfig.options).toMatchObject({ luaTarget: "JIT", noHeader: true });
     });
 
     test("can handle multiple extends", () => {
         const parsedConfig = parseConfigFileWithSystem(path.join(__dirname, "tsconfig", "tsconfig.multi-extends.json"));
-        expect(parsedConfig.options).toMatchObject({ luaTarget: "5.4", sourceMapTraceback: true });
+        expect(parsedConfig.options).toMatchObject({ luaTarget: "JIT", sourceMapTraceback: true });
     });
 
     test("can handle cycles in configs", () => {
         const parsedConfig = parseConfigFileWithSystem(path.join(__dirname, "tsconfig", "tsconfig-cycle1.json"));
-        expect(parsedConfig.options).toMatchObject({ luaTarget: "5.4" });
+        expect(parsedConfig.options).toMatchObject({ luaTarget: "JIT" });
     });
 
     test("can handle tsconfig files with comments", () => {
         const parsedConfig = parseConfigFileWithSystem(path.join(__dirname, "tsconfig", "tsconfig.with-comments.json"));
-        expect(parsedConfig.options).toMatchObject({ luaTarget: "5.3" });
+        expect(parsedConfig.options).toMatchObject({ luaTarget: "JIT" });
     });
 });

@@ -1,6 +1,6 @@
 import * as path from "path";
-import * as resolve from "enhanced-resolve";
-import * as ts from "typescript";
+import resolve from "enhanced-resolve";
+import * as ts from "../typescript";
 import * as fs from "fs";
 import { EmitHost, ProcessedFile } from "./utils";
 import { SourceNode } from "source-map";
@@ -10,7 +10,7 @@ import { couldNotReadDependency, couldNotResolveRequire } from "./diagnostics";
 import { BuildMode, CompilerOptions } from "../CompilerOptions";
 import { findLuaRequires, LuaRequire } from "./find-lua-requires";
 import { Plugin } from "./plugins";
-import * as picomatch from "picomatch";
+import picomatch from "picomatch";
 
 const resolver = resolve.ResolverFactory.createResolver({
     extensions: [".lua"],
@@ -80,9 +80,8 @@ class ResolutionContext {
             return;
         }
 
-        const dependencyPath =
-            this.resolveDependencyPathsWithPlugins(file, required.requirePath) ??
-            this.resolveDependencyPath(file, required.requirePath);
+        const pluginDependencyPath = this.resolveDependencyPathsWithPlugins(file, required.requirePath);
+        const dependencyPath = pluginDependencyPath ?? this.resolveDependencyPath(file, required.requirePath);
 
         if (!dependencyPath) return this.couldNotResolveImport(required, file);
 
@@ -93,7 +92,18 @@ class ResolutionContext {
         this.processDependency(dependencyPath);
         // Figure out resolved require path and dependency output path
         if (shouldRewriteRequires(dependencyPath, this.program)) {
-            const resolvedRequire = getEmitPathRelativeToOutDir(dependencyPath, this.program);
+            let relativeImportPath = dependencyPath;
+            if (!pluginDependencyPath && ts.isExternalModuleNameRelative(required.requirePath)) {
+                relativeImportPath = path.join(path.dirname(file.fileName), required.requirePath);
+                if (!path.extname(relativeImportPath)) {
+                    const dependencyExtension = path.extname(dependencyPath);
+                    relativeImportPath =
+                        path.basename(dependencyPath) === `index${dependencyExtension}`
+                            ? path.join(relativeImportPath, path.basename(dependencyPath))
+                            : relativeImportPath + dependencyExtension;
+                }
+            }
+            const resolvedRequire = getEmitPathRelativeToOutDir(relativeImportPath, this.program);
             replaceRequireInCode(file, required, resolvedRequire, this.options.extension);
             replaceRequireInSourceMap(file, required, resolvedRequire, this.options.extension);
         }
@@ -170,7 +180,7 @@ class ResolutionContext {
         if (!shouldIncludeDependency(dependencyPath, this.program)) return;
 
         // If dependency is not part of project, add dependency to output and resolve its dependencies recursively
-        const dependencyContent = this.emitHost.readFile(dependencyPath);
+        const dependencyContent = this.emitHost.readFile(dependencyPath) ?? this.readVirtualFile(dependencyPath);
         if (dependencyContent === undefined) {
             this.diagnostics.push(couldNotReadDependency(dependencyPath));
             return;
@@ -184,12 +194,13 @@ class ResolutionContext {
     }
 
     private couldNotResolveImport(required: LuaRequire, file: ProcessedFile): void {
-        const fallbackRequire = fallbackResolve(required, getSourceDir(this.program), path.dirname(file.fileName));
+        const logicalFileName = getLogicalFileName(this.program, file.fileName);
+        const fallbackRequire = fallbackResolve(required, getSourceDir(this.program), path.dirname(logicalFileName));
         replaceRequireInCode(file, required, fallbackRequire, this.options.extension);
         replaceRequireInSourceMap(file, required, fallbackRequire, this.options.extension);
 
         this.diagnostics.push(
-            couldNotResolveRequire(required.requirePath, path.relative(getProjectRoot(this.program), file.fileName))
+            couldNotResolveRequire(required.requirePath, path.relative(getSourceDir(this.program), logicalFileName))
         );
     }
 
@@ -225,6 +236,29 @@ class ResolutionContext {
         const resolvedPath = this.formatPathToFile(dependencyPath, requiringFile);
         const fileFromPath = this.getFileFromPath(resolvedPath);
         if (fileFromPath) return fileFromPath;
+
+        // Virtual TypeScript 7 projects keep relative test files under a
+        // temporary root. Preserve the legacy in-memory resolver behavior by
+        // also checking the project root when a relative import is written
+        // from a nested logical file.
+        const virtualRoot = (this.program as any).__tstlVirtualRoot as string | undefined;
+        if (virtualRoot && ts.isExternalModuleNameRelative(dependencyPath)) {
+            const rootCandidate = path.join(virtualRoot, dependencyPath);
+            const rootFile = this.getFileFromPath(rootCandidate);
+            if (rootFile) return rootFile;
+            const logicalRoot = (this.program as any).__tstlVirtualProjectRoot as string | undefined;
+            const logicalFiles = (this.program as any).__tstlLogicalFileNames as Record<string, string> | undefined;
+            if (logicalRoot && logicalFiles) {
+                const logicalCandidate = path.resolve(logicalRoot, dependencyPath);
+                const mappedPhysical = Object.entries(logicalFiles).find(
+                    ([, logicalName]) => path.resolve(logicalName) === logicalCandidate
+                )?.[0];
+                if (mappedPhysical) {
+                    const mappedFile = this.getFileFromPath(mappedPhysical);
+                    if (mappedFile) return mappedFile;
+                }
+            }
+        }
 
         // Not a TS file in our project sources, use resolver to check if we can find dependency
         try {
@@ -304,7 +338,27 @@ class ResolutionContext {
             if (this.emitHost.fileExists(possibleFile)) {
                 return possibleFile;
             }
+            const virtualFile = this.findVirtualFile(possibleFile);
+            if (virtualFile) return virtualFile;
         }
+    }
+
+    private findVirtualFile(filePath: string): string | undefined {
+        const virtualRoot = (this.program as any).__tstlVirtualRoot as string | undefined;
+        const logicalRoot = (this.program as any).__tstlVirtualProjectRoot as string | undefined;
+        const logicalFiles = (this.program as any).__tstlLogicalFileNames as Record<string, string> | undefined;
+        if (!virtualRoot || !logicalRoot || !logicalFiles || !path.isAbsolute(filePath)) return undefined;
+        const relativePath = path.relative(virtualRoot, filePath);
+        if (relativePath.startsWith("..")) return undefined;
+        const logicalCandidate = path.resolve(logicalRoot, relativePath);
+        return Object.entries(logicalFiles).find(
+            ([, logicalName]) => path.resolve(logicalName) === logicalCandidate
+        )?.[0];
+    }
+
+    private readVirtualFile(filePath: string): string | undefined {
+        const virtualFile = this.findVirtualFile(filePath);
+        return virtualFile ? this.emitHost.readFile(virtualFile) : undefined;
     }
 
     // Taken from TS and modified: https://github.com/microsoft/TypeScript/blob/88a1e3a1dd8d2d86e844ff1c16d5f041cebcfdb9/src/compiler/moduleSpecifiers.ts#L562
@@ -449,6 +503,11 @@ function isProjectFile(file: string, program: ts.Program): boolean {
     return program.getSourceFile(file) !== undefined;
 }
 
+function getLogicalFileName(program: ts.Program, fileName: string): string {
+    const logicalFiles = (program as any).__tstlLogicalFileNames as Record<string, string> | undefined;
+    return logicalFiles?.[normalizeSlashes(fileName)] ?? fileName;
+}
+
 function hasSourceFileInProject(filePath: string, program: ts.Program) {
     const pathWithoutExtension = trimExtension(filePath);
     return (
@@ -460,6 +519,12 @@ function hasSourceFileInProject(filePath: string, program: ts.Program) {
 
 // Transform an import path to a lua require that is probably not correct, but can be used as fallback when regular resolution fails
 function fallbackResolve(required: LuaRequire, sourceRootDir: string, fileDir: string): string {
+    // Preserve package-style specifiers when the virtual TypeScript 7 project
+    // has no physical dependency to resolve. This keeps runtime-provided Lua
+    // modules such as `someModule` addressable through package.preload.
+    if (!required.requirePath.startsWith(".") && !path.isAbsolute(required.requirePath)) {
+        return required.requirePath;
+    }
     return formatPathToLuaPath(
         path
             .normalize(path.join(path.relative(sourceRootDir, fileDir), required.requirePath))

@@ -1,5 +1,5 @@
-import * as ts from "typescript";
-import { JsxEmit } from "typescript";
+import * as ts from "./typescript";
+import { JsxEmit } from "./typescript";
 import * as diagnosticFactories from "./transpilation/diagnostics";
 import { Plugin } from "./transpilation/plugins";
 
@@ -34,7 +34,8 @@ export interface TypeScriptToLuaOptions {
     extension?: string;
     luaBundle?: string;
     luaBundleEntry?: string;
-    luaTarget?: LuaTarget;
+    /** LuaJIT is the only supported runtime target. */
+    luaTarget?: LuaTarget.LuaJIT;
     luaLibImport?: LuaLibImportKind;
     luaPlugins?: Array<LuaPluginImport | InMemoryLuaPlugin>;
     noImplicitGlobalVariables?: boolean;
@@ -61,15 +62,7 @@ export enum LuaLibImportKind {
 }
 
 export enum LuaTarget {
-    Universal = "universal",
-    Lua50 = "5.0",
-    Lua51 = "5.1",
-    Lua52 = "5.2",
-    Lua53 = "5.3",
-    Lua54 = "5.4",
-    Lua55 = "5.5",
     LuaJIT = "JIT",
-    Luau = "Luau",
 }
 
 export enum BuildMode {

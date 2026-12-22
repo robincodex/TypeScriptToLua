@@ -1,12 +1,9 @@
-import * as ts from "typescript";
-import { LuaTarget } from "../../CompilerOptions";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { assert, castArray } from "../../utils";
 import { TransformationContext } from "../context";
-import { createExportedIdentifier, getIdentifierExportScope } from "./export";
+import { createExportedIdentifier, getIdentifierExportScope, shouldBeExported } from "./export";
 import { peekScope, ScopeType, Scope, addScopeVariableDeclaration } from "./scope";
-import { transformLuaLibFunction } from "./lualib";
-import { LuaLibFeature } from "../../LuaLib";
 
 export type OneToManyVisitorResult<T extends lua.Node> = T | T[] | undefined;
 export function unwrapVisitorResult<T extends lua.Node>(result: OneToManyVisitorResult<T>): T[] {
@@ -67,16 +64,7 @@ export function createUnpackCall(
     expression: lua.Expression,
     tsOriginal?: ts.Node
 ): lua.Expression {
-    if (context.luaTarget === LuaTarget.Universal) {
-        return transformLuaLibFunction(context, LuaLibFeature.Unpack, tsOriginal, expression);
-    }
-
-    const unpack =
-        context.luaTarget === LuaTarget.Lua50 ||
-        context.luaTarget === LuaTarget.Lua51 ||
-        context.luaTarget === LuaTarget.LuaJIT
-            ? lua.createIdentifier("unpack")
-            : lua.createTableIndexExpression(lua.createIdentifier("table"), lua.createStringLiteral("unpack"));
+    const unpack = lua.createIdentifier("unpack");
 
     return lua.setNodeFlags(lua.createCallExpression(unpack, [expression], tsOriginal), lua.NodeFlags.TableUnpackCall);
 }
@@ -87,22 +75,8 @@ export function createBoundedUnpackCall(
     maxUnpackItem: number,
     tsOriginal?: ts.Node
 ): lua.Expression {
-    if (context.luaTarget === LuaTarget.Universal) {
-        return transformLuaLibFunction(context, LuaLibFeature.Unpack, tsOriginal, expression);
-    }
-
-    // Lua 5.0 does not support this signature, so don't add the arguments there
-    const extraArgs =
-        context.luaTarget === LuaTarget.Lua50
-            ? []
-            : [lua.createNumericLiteral(1), lua.createNumericLiteral(maxUnpackItem)];
-
-    const unpack =
-        context.luaTarget === LuaTarget.Lua50 ||
-        context.luaTarget === LuaTarget.Lua51 ||
-        context.luaTarget === LuaTarget.LuaJIT
-            ? lua.createIdentifier("unpack")
-            : lua.createTableIndexExpression(lua.createIdentifier("table"), lua.createStringLiteral("unpack"));
+    const extraArgs = [lua.createNumericLiteral(1), lua.createNumericLiteral(maxUnpackItem)];
+    const unpack = lua.createIdentifier("unpack");
 
     return lua.setNodeFlags(
         lua.createCallExpression(unpack, [expression, ...extraArgs], tsOriginal),
@@ -177,7 +151,11 @@ export function createLocalOrExportedOrGlobalDeclaration(
         return [];
     }
 
-    const exportScope = overrideExportScope ?? getIdentifierExportScope(context, identifiers[0]);
+    const exportScope =
+        overrideExportScope ??
+        (tsOriginal && shouldBeExported(tsOriginal)
+            ? context.sourceFile
+            : getIdentifierExportScope(context, identifiers[0]));
     if (exportScope) {
         // exported
         if (!rhs) {
@@ -309,9 +287,12 @@ function getJSDocCommentFromTSNode(
     const jsDocTagsTextLines = jsDocTagInfoArray.map(jsDocTagInfo => {
         let text = "@" + jsDocTagInfo.name;
         if (jsDocTagInfo.text !== undefined) {
-            const tagDescriptionTextArray = jsDocTagInfo.text
-                .filter(symbolDisplayPart => symbolDisplayPart.text.trim() !== "")
-                .map(symbolDisplayPart => symbolDisplayPart.text.trim());
+            const tagDescriptionTextArray =
+                typeof jsDocTagInfo.text === "string"
+                    ? [jsDocTagInfo.text.trim()]
+                    : jsDocTagInfo.text
+                          .filter(symbolDisplayPart => symbolDisplayPart.text.trim() !== "")
+                          .map(symbolDisplayPart => symbolDisplayPart.text.trim());
             const tagDescriptionText = tagDescriptionTextArray.join(" ");
             text += " " + tagDescriptionText;
         }

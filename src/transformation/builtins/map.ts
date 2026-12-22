@@ -1,5 +1,5 @@
 import * as lua from "../../LuaAST";
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { TransformationContext } from "../context";
 import { unsupportedProperty } from "../utils/diagnostics";
 import { transformArguments } from "../visitors/call";

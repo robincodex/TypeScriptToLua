@@ -1,5 +1,4 @@
-import * as ts from "typescript";
-import { LuaTarget } from "../../CompilerOptions";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { unsupportedProperty } from "../utils/diagnostics";
@@ -31,15 +30,7 @@ export function transformArrayConstructorCall(
 }
 
 function createTableLengthExpression(context: TransformationContext, expression: lua.Expression, node?: ts.Expression) {
-    if (context.luaTarget === LuaTarget.Lua50) {
-        const tableGetn = lua.createTableIndexExpression(
-            lua.createIdentifier("table"),
-            lua.createStringLiteral("getn")
-        );
-        return lua.createCallExpression(tableGetn, [expression], node);
-    } else {
-        return lua.createUnaryExpression(expression, lua.SyntaxKind.LengthOperator, node);
-    }
+    return lua.createUnaryExpression(expression, lua.SyntaxKind.LengthOperator, node);
 }
 
 /**
@@ -133,6 +124,29 @@ export function transformArrayPrototypeCall(
                 node
             );
         case "forEach":
+            const callbackType =
+                node.arguments.length > 0 ? context.checker.getTypeAtLocation(node.arguments[0]) : undefined;
+            const callbackHasExplicitNonVoidThis = callbackType
+                ? context.checker
+                      .getSignaturesOfType(callbackType, ts.SignatureKind.Call)
+                      .some(signature =>
+                          /\bthis\s*:\s*(?!void\b)/.test(signature.getDeclaration?.()?.getText?.() ?? "")
+                      )
+                : false;
+            if (node.arguments.length > 0 && callbackHasExplicitNonVoidThis && params[0]) {
+                const callback = params[0];
+                params[0] = lua.createFunctionExpression(
+                    lua.createBlock([
+                        lua.createReturnStatement([
+                            lua.createCallExpression(callback, [lua.createNilLiteral(), lua.createDotsLiteral()]),
+                        ]),
+                    ]),
+                    [],
+                    lua.createDotsLiteral(),
+                    lua.NodeFlags.Inline,
+                    node.arguments[0]
+                );
+            }
             return transformLuaLibFunction(context, LuaLibFeature.ArrayForEach, node, caller, ...params);
         case "find":
             return transformLuaLibFunction(context, LuaLibFeature.ArrayFind, node, caller, ...params);

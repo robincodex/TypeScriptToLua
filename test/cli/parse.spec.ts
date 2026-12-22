@@ -1,24 +1,25 @@
-import * as ts from "typescript";
+import * as path from "path";
+import * as ts from "../../src/typescript";
 import * as tstl from "../../src";
 
 describe("command line", () => {
     test("should support aliases", () => {
-        const full = tstl.parseCommandLine(["--luaTarget", "5.1"]);
-        const alias = tstl.parseCommandLine(["-lt", "5.1"]);
+        const full = tstl.parseCommandLine(["--luaTarget", "JIT"]);
+        const alias = tstl.parseCommandLine(["-lt", "JIT"]);
         expect(full).toEqual(alias);
     });
 
     test("should support standard typescript options", () => {
-        const commandLine = "main.ts --project tsconfig.json --noHeader -t es3 -lt 5.3";
+        const commandLine = "main.ts --project tsconfig.json --noHeader -t es5 -lt JIT";
         const result = tstl.parseCommandLine(commandLine.split(" "));
 
         expect(result.errors).not.toHaveDiagnostics();
-        expect(result.fileNames).toEqual(["main.ts"]);
+        expect(result.fileNames).toEqual([path.resolve("main.ts").replaceAll("\\", "/")]);
         expect(result.options).toEqual({
-            project: "tsconfig.json",
+            project: path.resolve("tsconfig.json").replaceAll("\\", "/"),
             noHeader: true,
-            target: ts.ScriptTarget.ES3,
-            luaTarget: tstl.LuaTarget.Lua53,
+            target: 1,
+            luaTarget: tstl.LuaTarget.LuaJIT,
         });
     });
 
@@ -37,10 +38,10 @@ describe("command line", () => {
 
     describe("enum options", () => {
         test("should parse enums", () => {
-            const result = tstl.parseCommandLine(["--luaTarget", "5.1"]);
+            const result = tstl.parseCommandLine(["--luaTarget", "JIT"]);
 
             expect(result.errors).not.toHaveDiagnostics();
-            expect(result.options.luaTarget).toBe(tstl.LuaTarget.Lua51);
+            expect(result.options.luaTarget).toBe(tstl.LuaTarget.LuaJIT);
         });
 
         test("should be case-insensitive", () => {
@@ -80,7 +81,7 @@ describe("command line", () => {
 
             expect(result.errors).not.toHaveDiagnostics();
             expect(result.options.noHeader).toBe(true);
-            expect(result.fileNames).toEqual(["FALSE"]);
+            expect(result.fileNames).toEqual([path.resolve("FALSE").replaceAll("\\", "/")]);
         });
 
         test("should be parsed without a value", () => {
@@ -122,10 +123,10 @@ describe("command line", () => {
             ["luaLibImport", "inline", { luaLibImport: tstl.LuaLibImportKind.Inline }],
             ["luaLibImport", "require", { luaLibImport: tstl.LuaLibImportKind.Require }],
 
-            ["luaTarget", "universal", { luaTarget: tstl.LuaTarget.Universal }],
-            ["luaTarget", "5.1", { luaTarget: tstl.LuaTarget.Lua51 }],
-            ["luaTarget", "5.2", { luaTarget: tstl.LuaTarget.Lua52 }],
-            ["luaTarget", "5.3", { luaTarget: tstl.LuaTarget.Lua53 }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
             ["luaTarget", "jit", { luaTarget: tstl.LuaTarget.LuaJIT }],
 
             ["luaBundle", "foo", { luaBundle: "foo" }],
@@ -189,10 +190,10 @@ describe("tsconfig", () => {
 
     describe("enum options", () => {
         test("should parse enums", () => {
-            const result = parseConfigFileContent({ tstl: { luaTarget: "5.1" } });
+            const result = parseConfigFileContent({ tstl: { luaTarget: "JIT" } });
 
             expect(result.errors).not.toHaveDiagnostics();
-            expect(result.options.luaTarget).toBe(tstl.LuaTarget.Lua51);
+            expect(result.options.luaTarget).toBe(tstl.LuaTarget.LuaJIT);
         });
 
         test("should be case-insensitive", () => {
@@ -241,15 +242,15 @@ describe("tsconfig", () => {
             ["luaLibImport", "inline", { luaLibImport: tstl.LuaLibImportKind.Inline }],
             ["luaLibImport", "require", { luaLibImport: tstl.LuaLibImportKind.Require }],
 
-            ["luaTarget", "universal", { luaTarget: tstl.LuaTarget.Universal }],
-            ["luaTarget", "5.0", { luaTarget: tstl.LuaTarget.Lua50 }],
-            ["luaTarget", "5.1", { luaTarget: tstl.LuaTarget.Lua51 }],
-            ["luaTarget", "5.2", { luaTarget: tstl.LuaTarget.Lua52 }],
-            ["luaTarget", "5.3", { luaTarget: tstl.LuaTarget.Lua53 }],
-            ["luaTarget", "5.4", { luaTarget: tstl.LuaTarget.Lua54 }],
-            ["luaTarget", "5.5", { luaTarget: tstl.LuaTarget.Lua55 }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
             ["luaTarget", "jit", { luaTarget: tstl.LuaTarget.LuaJIT }],
-            ["luaTarget", "luau", { luaTarget: tstl.LuaTarget.Luau }],
+            ["luaTarget", "JIT", { luaTarget: tstl.LuaTarget.LuaJIT }],
 
             ["luaBundle", "foo", { luaBundle: "foo" }],
             ["luaBundleEntry", "bar", { luaBundleEntry: "bar" }],

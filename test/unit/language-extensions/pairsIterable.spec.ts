@@ -103,7 +103,7 @@ test("pairs iterable with __pairs metamethod", () => {
         return results;
     `
         .withLanguageExtensions()
-        .setOptions({ luaTarget: LuaTarget.Lua53 })
+        .setOptions({ luaTarget: LuaTarget.LuaJIT })
         .expectToEqual(testResults);
 });
 
@@ -214,6 +214,6 @@ test("pairs key iterable with __pairs metamethod", () => {
         return results;
     `
         .withLanguageExtensions()
-        .setOptions({ luaTarget: LuaTarget.Lua53 })
+        .setOptions({ luaTarget: LuaTarget.LuaJIT })
         .expectToEqual({ a1: true, b1: true, c1: true });
 });

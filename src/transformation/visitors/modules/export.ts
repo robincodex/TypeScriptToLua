@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { assert } from "../../../utils";
 import { FunctionVisitor, TransformationContext } from "../../context";
@@ -10,10 +10,6 @@ import { createSafeName } from "../../utils/safe-names";
 import * as path from "path";
 
 export const transformExportAssignment: FunctionVisitor<ts.ExportAssignment> = (node, context) => {
-    if (!context.resolver.isValueAliasDeclaration(node)) {
-        return undefined;
-    }
-
     const exportedValue = context.transformExpression(node.expression);
 
     // export = [expression];
@@ -165,11 +161,17 @@ function transformExportSpecifiersFrom(
 }
 
 export const getExported = (context: TransformationContext, exportSpecifiers: ts.NamedExports) =>
-    exportSpecifiers.elements.filter(
-        exportSpecifier =>
-            !ts.isTypeOnlyImportOrExportDeclaration(exportSpecifier) &&
-            context.resolver.isValueAliasDeclaration(exportSpecifier)
-    );
+    exportSpecifiers.elements.filter(exportSpecifier => {
+        if (ts.isTypeOnlyImportOrExportDeclaration(exportSpecifier)) return false;
+        const symbol = context.checker.getExportSpecifierLocalTargetSymbol(exportSpecifier);
+        const declaration = symbol?.getDeclarations?.()?.[0];
+        if (!declaration) return true;
+        return ![
+            ts.SyntaxKind.TypeAliasDeclaration,
+            ts.SyntaxKind.InterfaceDeclaration,
+            ts.SyntaxKind.TypeParameter,
+        ].includes(declaration.kind);
+    });
 
 export const transformExportDeclaration: FunctionVisitor<ts.ExportDeclaration> = (node, context) => {
     // export type * from "...";
@@ -183,16 +185,13 @@ export const transformExportDeclaration: FunctionVisitor<ts.ExportDeclaration> =
         return transformExportAll(context, node);
     }
 
-    if (!context.resolver.isValueAliasDeclaration(node)) {
-        return undefined;
-    }
-
     if (ts.isNamespaceExport(node.exportClause)) {
         // export * as ns from "...";
         return transformExportAll(context, node);
     }
 
     const exportSpecifiers = getExported(context, node.exportClause);
+    if (exportSpecifiers.length === 0) return undefined;
 
     // export { ... };
     if (!node.moduleSpecifier) {

@@ -1,4 +1,4 @@
-import ts = require("typescript");
+import ts = require("../../typescript");
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { unsupportedProperty } from "../utils/diagnostics";

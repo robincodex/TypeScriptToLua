@@ -1,9 +1,8 @@
-import * as ts from "typescript";
+import * as ts from "../typescript";
 import * as lua from "../LuaAST";
 import { getOrUpdate } from "../utils";
 import { ObjectVisitor, TransformationContext, VisitorMap, Visitors } from "./context";
 import { standardVisitors } from "./visitors";
-import { usingTransformer } from "./pre-transformers/using-transformer";
 
 export function createVisitorMap(customVisitors: Visitors[]): VisitorMap {
     const objectVisitorMap: Map<ts.SyntaxKind, Array<ObjectVisitor<ts.Node>>> = new Map();
@@ -34,12 +33,9 @@ export function createVisitorMap(customVisitors: Visitors[]): VisitorMap {
 export function transformSourceFile(program: ts.Program, sourceFile: ts.SourceFile, visitorMap: VisitorMap) {
     const context = new TransformationContext(program, sourceFile, visitorMap);
 
-    // TS -> TS pre-transformation
-    const preTransformers = [usingTransformer(context)];
-    const result = ts.transform(sourceFile, preTransformers);
-
-    // TS -> Lua transformation
-    const [file] = context.transformNode(result.transformed[0]) as [lua.File];
+    // TypeScript 7 no longer exposes the legacy transform pipeline. The Lua
+    // visitor consumes the TypeScript 7 AST directly.
+    const [file] = context.transformNode(sourceFile) as [lua.File];
 
     return { file, diagnostics: context.diagnostics };
 }

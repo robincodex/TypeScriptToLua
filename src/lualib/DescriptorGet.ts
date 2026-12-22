@@ -13,7 +13,8 @@ export function __TS__DescriptorGet(this: any, metatable: any, key: string): voi
             const descriptor: PropertyDescriptor = descriptors[key];
             if (descriptor !== undefined) {
                 if (descriptor.get) {
-                    return descriptor.get.call(this);
+                    const getter: (this: void, receiver: any) => any = descriptor.get as any;
+                    return getter(this);
                 }
 
                 return descriptor.value;

@@ -1,11 +1,11 @@
 import * as path from "path";
 import { Mapping, SourceMapGenerator, SourceNode } from "source-map";
-import * as ts from "typescript";
+import * as ts from "./typescript";
 import { CompilerOptions, isBundleEnabled, LuaLibImportKind, LuaTarget } from "./CompilerOptions";
 import * as lua from "./LuaAST";
 import { loadImportedLualibFeatures, loadInlineLualibFeatures, LuaLibFeature } from "./LuaLib";
 import { isValidLuaIdentifier, shouldAllowUnicode } from "./transformation/utils/safe-names";
-import { EmitHost, getEmitPath } from "./transpilation";
+import { EmitHost, getEmitOutDir, getEmitPath } from "./transpilation";
 import { intersperse, normalizeSlashes } from "./utils";
 
 // https://www.lua.org/pil/2.4.html
@@ -168,7 +168,20 @@ export class LuaPrinter {
         this.options = program.getCompilerOptions();
         this.luaFile = normalizeSlashes(getEmitPath(this.sourceFile, this.program));
         // Source nodes contain relative path from mapped lua file to original TS source file
-        this.relativeSourcePath = normalizeSlashes(path.relative(path.dirname(this.luaFile), this.sourceFile));
+        const virtualRoot = (program as any).__tstlVirtualRoot as string | undefined;
+        const virtualProjectRoot = (program as any).__tstlVirtualProjectRoot as string | undefined;
+        let sourceMapFile = this.sourceFile;
+        if (virtualRoot && virtualProjectRoot && path.isAbsolute(this.sourceFile)) {
+            const relativeVirtualPath = path.relative(path.resolve(virtualRoot), path.resolve(this.sourceFile));
+            if (!relativeVirtualPath.startsWith("..")) {
+                sourceMapFile = path.resolve(virtualProjectRoot, relativeVirtualPath);
+            }
+        }
+        let luaDirectory = path.dirname(this.luaFile);
+        if (!path.isAbsolute(this.luaFile) && virtualProjectRoot) {
+            luaDirectory = getEmitOutDir(program);
+        }
+        this.relativeSourcePath = normalizeSlashes(path.relative(luaDirectory, sourceMapFile));
     }
 
     public print(file: lua.File): PrintResult {
@@ -233,7 +246,7 @@ export class LuaPrinter {
             sourceChunks.push(tstlHeader);
         }
 
-        const luaTarget = this.options.luaTarget ?? LuaTarget.Universal;
+        const luaTarget = this.options.luaTarget ?? LuaTarget.LuaJIT;
         const luaLibImport = this.options.luaLibImport ?? LuaLibImportKind.Require;
         if (
             (luaLibImport === LuaLibImportKind.Require || luaLibImport === LuaLibImportKind.RequireMinimal) &&
@@ -633,7 +646,7 @@ export class LuaPrinter {
 
     public printNumericLiteral(expression: lua.NumericLiteral): SourceNode {
         let text = String(expression.value);
-        // Above 2^53, String() rounds the digits, and Lua 5.3+ reads a numeral without a point
+        // Above 2^53, String() rounds the digits, and LuaJIT reads a numeral without a point
         // or exponent as an exact 64-bit integer. Add ".0" so Lua reads the same double as JS.
         if (Number.isInteger(expression.value) && !Number.isSafeInteger(expression.value) && !text.includes("e")) {
             text += ".0";

@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { FunctionVisitor, Visitors } from "../context";
 import { validateAssignment } from "../utils/assignment-validation";
 

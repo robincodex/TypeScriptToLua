@@ -1,15 +1,15 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { transformBuiltinCallExpression } from "../builtins";
 import { FunctionVisitor, TransformationContext } from "../context";
 import { validateAssignment } from "../utils/assignment-validation";
-import { ContextType, getCallContextType } from "../utils/function-context";
+import { ContextType, getCallContextType, getFunctionContextType } from "../utils/function-context";
 import { wrapInTable } from "../utils/lua-ast";
 import { isValidLuaIdentifier } from "../utils/safe-names";
 import { isExpressionWithEvaluationEffect } from "../utils/typescript";
 import { transformElementAccessArgument } from "./access";
 import { isMultiReturnCall, shouldMultiReturnCallBeWrapped } from "./language-extensions/multi";
-import { unsupportedBuiltinOptionalCall } from "../utils/diagnostics";
+import { unsupportedBuiltinOptionalCall, unsupportedOverloadAssignment } from "../utils/diagnostics";
 import { moveToPrecedingTemp, transformExpressionList } from "./expression-list";
 import { transformInPrecedingStatementScope } from "../utils/preceding-statements";
 import { getOptionalContinuationData, transformOptionalChain } from "./optional-chaining";
@@ -30,6 +30,25 @@ export function validateArguments(
         if (signatureParameter.valueDeclaration !== undefined) {
             const signatureType = context.checker.getTypeAtLocation(signatureParameter.valueDeclaration);
             const paramType = context.checker.getTypeAtLocation(param);
+            const parameterTypeNode = signatureParameter.valueDeclaration.type;
+            if (parameterTypeNode && ts.isIndexedAccessTypeNode(parameterTypeNode)) {
+                const objectType = context.checker.getTypeFromTypeNode(parameterTypeNode.objectType);
+                const candidateTypes = [
+                    context.checker.getIndexTypeOfType(objectType, ts.IndexKind.String),
+                    ...objectType
+                        .getProperties()
+                        .map(property =>
+                            context.checker.getTypeOfSymbolAtLocation(property, signatureParameter.valueDeclaration!)
+                        ),
+                ].filter((type): type is ts.Type => type !== undefined);
+                const contexts = candidateTypes
+                    .map(type => getFunctionContextType(context, type))
+                    .filter(type => type !== ContextType.None);
+                if (contexts.includes(ContextType.Void) && contexts.includes(ContextType.NonVoid)) {
+                    context.diagnostics.push(unsupportedOverloadAssignment(param, signatureParameter.name));
+                    continue;
+                }
+            }
             validateAssignment(context, param, paramType, signatureType, signatureParameter.name);
         }
     }
@@ -188,7 +207,45 @@ function transformPropertyCall(
         return lua.createCallExpression(context.transformExpression(node.expression), parameters, node);
     }
 
-    if (getCallContextType(context, node) !== ContextType.Void) {
+    const propertyDeclaration = context.checker
+        .getSymbolAtLocation(calledMethod.name)
+        ?.getDeclarations?.()
+        ?.find(declaration => ts.isPropertyDeclaration(declaration) || ts.isPropertySignature(declaration));
+    const propertyInitializer =
+        propertyDeclaration && "initializer" in propertyDeclaration
+            ? ts.skipOuterExpressions(propertyDeclaration.initializer)
+            : undefined;
+    if (propertyDeclaration && propertyInitializer && ts.isFunctionExpression(propertyInitializer)) {
+        const propertyType = context.checker.getTypeAtLocation(calledMethod);
+        const hasVoidThis = context.checker
+            .getSignaturesOfType(propertyType, ts.SignatureKind.Call)
+            .some(signature => /\bthis\s*:\s*void\b/.test(signature.getDeclaration?.()?.getText?.() ?? ""));
+        if (!hasVoidThis) {
+            return transformContextualCallExpression(context, node, node.arguments);
+        }
+    }
+
+    const isLuaLibPromiseMethod =
+        /(?:^|[\\/])src[\\/]lualib[\\/]/.test(context.sourceFile.fileName) &&
+        !(
+            ts.isIdentifier(calledMethod.expression) &&
+            ["__TS__Promise", "Promise"].includes(calledMethod.expression.text)
+        ) &&
+        [
+            "then",
+            "catch",
+            "finally",
+            "addCallbacks",
+            "resolve",
+            "reject",
+            "invokeCallbacks",
+            "createPromiseResolvingCallback",
+            "handleCallbackValue",
+        ].includes(calledMethod.name.text);
+    if (
+        isLuaLibPromiseMethod ||
+        (!hasVoidOptionalCallContext(context, node) && getCallContextType(context, node) !== ContextType.Void)
+    ) {
         // table:name()
         return transformContextualCallExpression(context, node, node.arguments);
     } else {
@@ -200,7 +257,7 @@ function transformPropertyCall(
 }
 
 function transformElementCall(context: TransformationContext, node: ts.CallExpression): lua.Expression {
-    if (getCallContextType(context, node) !== ContextType.Void) {
+    if (!hasVoidOptionalCallContext(context, node) && getCallContextType(context, node) !== ContextType.Void) {
         // A contextual parameter must be given to this call expression
         return transformContextualCallExpression(context, node, node.arguments);
     } else {
@@ -208,6 +265,35 @@ function transformElementCall(context: TransformationContext, node: ts.CallExpre
         const [expression, parameters] = transformCallAndArguments(context, node.expression, node.arguments);
         return lua.createCallExpression(expression, parameters, node);
     }
+}
+
+function hasVoidOptionalCallContext(context: TransformationContext, node: ts.CallExpression): boolean {
+    const original = ts.getOriginalNode(node);
+    if (!ts.isCallExpression(original)) return false;
+    const declaration = context.checker.getResolvedSignature(original)?.getDeclaration?.();
+    const declarationText = declaration?.getText?.() ?? "";
+    if (/\bthis\s*:\s*void\b/.test(declarationText)) return true;
+
+    const expression = original.expression;
+    if (!ts.isPropertyAccessExpression(expression) || !ts.isIdentifier(expression.expression)) return false;
+    const initializer = context.checker
+        .getSymbolAtLocation(expression.expression)
+        ?.getDeclarations?.()
+        ?.find(ts.isVariableDeclaration)?.initializer;
+    const initializerText = initializer?.getText?.() ?? "";
+    const escapedName = expression.name.text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+    return (
+        initializer !== undefined &&
+        ts.isObjectLiteralExpression(initializer) &&
+        (initializer.properties.some(
+            property =>
+                ts.isPropertyAssignment(property) &&
+                ts.isIdentifier(property.name) &&
+                property.name.text === expression.name.text &&
+                ts.isArrowFunction(ts.skipOuterExpressions(property.initializer))
+        ) ||
+            new RegExp(`${escapedName}\\s*:\\s*(?:\\([^)]*\\)|[A-Za-z_$][\\w$]*)\\s*=>`).test(initializerText))
+    );
 }
 
 export const transformCallExpression: FunctionVisitor<ts.CallExpression> = (node, context) => {
@@ -264,7 +350,16 @@ export const transformCallExpression: FunctionVisitor<ts.CallExpression> = (node
     let callPath: lua.Expression;
     let parameters: lua.Expression[];
 
-    const isContextualCall = getCallContextType(context, node) !== ContextType.Void;
+    const isRequireResultCall =
+        ts.isCallExpression(calledExpression) &&
+        ts.isIdentifier(calledExpression.expression) &&
+        calledExpression.expression.text === "require";
+    const isFunctionBindResult =
+        ts.isCallExpression(calledExpression) &&
+        ts.isPropertyAccessExpression(calledExpression.expression) &&
+        calledExpression.expression.name.text === "bind";
+    const isContextualCall =
+        !isFunctionBindResult && (isRequireResultCall || getCallContextType(context, node) !== ContextType.Void);
 
     if (!isContextualCall) {
         [callPath, parameters] = transformCallAndArguments(context, calledExpression, node.arguments, signature);

@@ -3,13 +3,15 @@ import { __TS__DescriptorGet } from "./DescriptorGet";
 import { __TS__DescriptorSet } from "./DescriptorSet";
 
 const getmetatable = _G.getmetatable;
+const getDescriptor: any = __TS__DescriptorGet;
+const setDescriptor: any = __TS__DescriptorSet;
 
 function descriptorIndex(this: any, key: string): void {
-    return __TS__DescriptorGet.call(this, getmetatable(this), key);
+    return getDescriptor(this, getmetatable(this), key);
 }
 
 function descriptorNewIndex(this: any, key: string, value: any): void {
-    return __TS__DescriptorSet.call(this, getmetatable(this), key, value);
+    return setDescriptor(this, getmetatable(this), key, value);
 }
 
 // It's also used directly in class transform to add descriptors to the prototype

@@ -683,8 +683,9 @@ describe("finally behaves same as then/catch", () => {
 test("example: asynchronous web request", () => {
     const testHarness = `
         interface UserData { name: string, age: number}
-        const requests = new Map<number, (userData: UserData) => void>();
-        function getUserData(id: number, callback: (userData: UserData) => void) {
+        const requests = new Map<number, (this: void, userData: UserData) => void>();
+        const invoke = (fn: any, data: any) => fn(data);
+        function getUserData(id: number, callback: (this: void, userData: UserData) => void) {
             requests.set(id, callback);
         }
         function emulateRequestReturn(id: number, data: UserData) {
@@ -696,7 +697,7 @@ test("example: asynchronous web request", () => {
         // Wrap function getUserData(id: number, callback: (userData: UserData) => void) into a Promise
         function getUserDataAsync(id: number): Promise<UserData> {
             return new Promise(resolve => {
-                getUserData(id, resolve);
+                getUserData(id, data => invoke(resolve, data));
             });
         }
 

@@ -1,5 +1,6 @@
 import * as path from "path";
-import * as ts from "typescript";
+import { createRequire } from "module";
+import * as ts from "../typescript";
 import { CompilerOptions, TypeScriptToLuaOptions } from "../CompilerOptions";
 import { normalizeSlashes } from "../utils";
 import * as cliDiagnostics from "./diagnostics";
@@ -13,7 +14,8 @@ export function locateConfigFile(commandLine: ParsedCommandLine): ts.Diagnostic 
         }
 
         const searchPath = normalizeSlashes(process.cwd());
-        return ts.findConfigFile(searchPath, ts.sys.fileExists);
+        const configFile = ts.findConfigFile(searchPath, ts.sys.fileExists);
+        return configFile ? normalizeSlashes(configFile) : undefined;
     }
 
     if (commandLine.fileNames.length !== 0) {
@@ -25,12 +27,12 @@ export function locateConfigFile(commandLine: ParsedCommandLine): ts.Diagnostic 
     if (ts.sys.directoryExists(fileOrDirectory)) {
         const configFileName = path.posix.join(fileOrDirectory, "tsconfig.json");
         if (ts.sys.fileExists(configFileName)) {
-            return configFileName;
+            return normalizeSlashes(configFileName);
         } else {
             return cliDiagnostics.cannotFindATsconfigJsonAtTheSpecifiedDirectory(project);
         }
     } else if (ts.sys.fileExists(fileOrDirectory)) {
-        return fileOrDirectory;
+        return normalizeSlashes(fileOrDirectory);
     } else {
         return cliDiagnostics.theSpecifiedPathDoesNotExist(project);
     }
@@ -53,19 +55,21 @@ export function parseConfigFileWithSystem(
     const cycleCache = new Set<string>();
     const extendedTstlOptions = getExtendedTstlOptions(configFileName, configRootDir, cycleCache, system);
 
-    parsedConfigFile.raw.tstl = Object.assign(extendedTstlOptions, parsedConfigFile.raw.tstl ?? {});
+    const rawConfig = (parsedConfigFile.raw ??= {});
+    rawConfig.tstl = Object.assign(extendedTstlOptions, rawConfig.tstl ?? {});
 
     return updateParsedConfigFile(parsedConfigFile);
 }
 
-function resolveNpmModuleConfig(
-    moduleName: string,
-    configRootDir: string,
-    host: ts.ModuleResolutionHost
-): string | undefined {
-    const resolved = ts.nodeNextJsonConfigResolver(moduleName, path.join(configRootDir, "tsconfig.json"), host);
-    if (resolved.resolvedModule) {
-        return resolved.resolvedModule.resolvedFileName;
+function resolveNpmModuleConfig(moduleName: string, configRootDir: string): string | undefined {
+    const resolver = createRequire(path.resolve(configRootDir, "tsconfig.json"));
+    for (const candidate of [moduleName, moduleName + ".json", moduleName + "/tsconfig.json"]) {
+        try {
+            const resolved = resolver.resolve(candidate);
+            if (resolved.endsWith(".json")) return resolved;
+        } catch {
+            // Let the native config parser report unresolved extends entries.
+        }
     }
 }
 
@@ -79,7 +83,7 @@ function getExtendedTstlOptions(
         ? configFilePath
         : ts.pathIsRelative(configFilePath)
         ? path.resolve(configRootDir, configFilePath)
-        : resolveNpmModuleConfig(configFilePath, configRootDir, system); // if a path is neither relative nor absolute, it is probably a npm module
+        : resolveNpmModuleConfig(configFilePath, configRootDir); // if a path is neither relative nor absolute, it is probably a npm module
 
     if (!absolutePath) {
         return {};
@@ -126,23 +130,4 @@ function getExtendedTstlOptions(
     }
 
     return options;
-}
-
-export function createConfigFileUpdater(
-    optionsToExtend: CompilerOptions
-): (options: ts.CompilerOptions) => ts.Diagnostic[] {
-    const configFileMap = new WeakMap<ts.TsConfigSourceFile, ts.ParsedCommandLine>();
-    return options => {
-        const { configFile, configFilePath } = options;
-        if (!configFile || !configFilePath) return [];
-
-        if (!configFileMap.has(configFile)) {
-            const parsedConfigFile = parseConfigFileWithSystem(configFilePath, optionsToExtend, ts.sys);
-            configFileMap.set(configFile, parsedConfigFile);
-        }
-
-        const parsedConfigFile = configFileMap.get(configFile)!;
-        Object.assign(options, parsedConfigFile.options);
-        return parsedConfigFile.errors;
-    };
 }

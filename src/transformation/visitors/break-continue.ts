@@ -1,5 +1,4 @@
-import * as ts from "typescript";
-import { LuaTarget } from "../../CompilerOptions";
+import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { FunctionVisitor, TransformationContext } from "../context";
 import { findScope, findTryScopesBefore, LoopContinued, ScopeType } from "../utils/scope";
@@ -34,17 +33,7 @@ export function createBreak(context: TransformationContext, node?: ts.Node, flag
 export function createContinue(context: TransformationContext, node?: ts.Node, flagIsSet = false): lua.Statement[] {
     const scope = findScope(context, ScopeType.Loop);
 
-    const continuedWith = {
-        [LuaTarget.Universal]: LoopContinued.WithRepeatBreak,
-        [LuaTarget.Lua50]: LoopContinued.WithRepeatBreak,
-        [LuaTarget.Lua51]: LoopContinued.WithRepeatBreak,
-        [LuaTarget.Lua52]: LoopContinued.WithGoto,
-        [LuaTarget.Lua53]: LoopContinued.WithGoto,
-        [LuaTarget.Lua54]: LoopContinued.WithGoto,
-        [LuaTarget.Lua55]: LoopContinued.WithGoto,
-        [LuaTarget.LuaJIT]: LoopContinued.WithGoto,
-        [LuaTarget.Luau]: LoopContinued.WithContinue,
-    }[context.luaTarget];
+    const continuedWith = LoopContinued.WithRepeatBreak;
 
     if (scope) {
         scope.loopContinued = continuedWith;
@@ -60,19 +49,10 @@ export function createContinue(context: TransformationContext, node?: ts.Node, f
 
     const label = `__continue${scope?.id ?? ""}`;
 
-    switch (continuedWith) {
-        case LoopContinued.WithGoto:
-            return [lua.createGotoStatement(label, node)];
-
-        case LoopContinued.WithContinue:
-            return [lua.createContinueStatement(node)];
-
-        case LoopContinued.WithRepeatBreak:
-            return [
-                lua.createAssignmentStatement(lua.createIdentifier(label), lua.createBooleanLiteral(true), node),
-                lua.createBreakStatement(node),
-            ];
-    }
+    return [
+        lua.createAssignmentStatement(lua.createIdentifier(label), lua.createBooleanLiteral(true), node),
+        lua.createBreakStatement(node),
+    ];
 }
 
 function leaveTryFunction(flag: string, node: ts.Node | undefined, flagIsSet: boolean): lua.Statement[] {

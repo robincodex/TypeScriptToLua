@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../../typescript";
 import * as lua from "../../../LuaAST";
 import { FunctionVisitor } from "../../context";
 import { AnnotationKind, getTypeAnnotations } from "../../utils/annotations";
@@ -22,9 +22,12 @@ export const transformNewExpression: FunctionVisitor<ts.NewExpression> = (node, 
             // More than one argument, check if items constructor
             const signature = context.checker.getResolvedSignature(node);
             const signatureDeclaration = signature?.getDeclaration();
+            const signatureText = signatureDeclaration?.getText?.() ?? "";
             if (
-                signatureDeclaration?.parameters.length === 1 &&
-                signatureDeclaration.parameters[0].dotDotDotToken === undefined
+                node.arguments.length === 1 &&
+                (signatureText.includes("arrayLength") ||
+                    (signatureDeclaration?.parameters.length === 1 &&
+                        signatureDeclaration.parameters[0].dotDotDotToken === undefined))
             ) {
                 context.diagnostics.push(unsupportedArrayWithLengthConstructor(node));
                 return lua.createTableExpression([], node);

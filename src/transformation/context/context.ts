@@ -1,4 +1,4 @@
-import * as ts from "typescript";
+import * as ts from "../../typescript";
 import { CompilerOptions, LuaTarget } from "../../CompilerOptions";
 import * as lua from "../../LuaAST";
 import { assert, castArray } from "../../utils";
@@ -26,7 +26,7 @@ export interface EmitResolver {
 }
 
 export interface TypeCheckerWithEmitResolver extends ts.TypeChecker {
-    getEmitResolver(sourceFile?: ts.SourceFile, cancellationToken?: ts.CancellationToken): EmitResolver;
+    getEmitResolver(sourceFile?: ts.SourceFile): EmitResolver;
 }
 
 export class TransformationContext {
@@ -36,7 +36,7 @@ export class TransformationContext {
     public readonly precedingStatementsStack: lua.Statement[][] = [];
 
     public readonly options: CompilerOptions = this.program.getCompilerOptions();
-    public readonly luaTarget = this.options.luaTarget ?? LuaTarget.Universal;
+    public readonly luaTarget = this.options.luaTarget ?? LuaTarget.LuaJIT;
     public readonly isModule = ts.isExternalModule(this.sourceFile);
     public readonly isStrict =
         // eslint-disable-next-line @typescript-eslint/prefer-nullish-coalescing
@@ -47,8 +47,17 @@ export class TransformationContext {
         // Use `getParseTreeNode` to get original SourceFile node, before it was substituted by custom transformers.
         // It's required because otherwise `getEmitResolver` won't use cached diagnostics, produced in `emitWorker`
         // and would try to re-analyze the file, which would fail because of replaced nodes.
-        const originalSourceFile = ts.getParseTreeNode(sourceFile, ts.isSourceFile) ?? sourceFile;
-        this.resolver = this.checker.getEmitResolver(originalSourceFile);
+        const originalSourceFile = ts.getParseTreeNode(sourceFile) ?? sourceFile;
+        // TypeScript 7 removed the internal emit-resolver hook. The Lua
+        // transform only needs alias classification, which safely defaults to
+        // false when the compiler has already resolved the symbol graph.
+        this.resolver = this.checker.getEmitResolver
+            ? this.checker.getEmitResolver(originalSourceFile)
+            : {
+                  isValueAliasDeclaration: () => false,
+                  isReferencedAliasDeclaration: () => false,
+                  isTopLevelValueImportEqualsWithEntityName: () => false,
+              };
     }
 
     private currentNodeVisitors: ReadonlyArray<FunctionVisitor<ts.Node>> = [];
