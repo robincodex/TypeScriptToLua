@@ -1,4 +1,5 @@
 import * as ts from "../../typescript";
+import { LuaTarget } from "../../CompilerOptions";
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { unsupportedProperty } from "../utils/diagnostics";
@@ -76,7 +77,32 @@ export function transformMathCall(
             const log1 = lua.createTableIndexExpression(math, lua.createStringLiteral("log"));
             const logCall1 = lua.createCallExpression(log1, params);
             const e = lua.createNumericLiteral(expressionName === "log10" ? Math.LN10 : Math.LN2);
-            return lua.createBinaryExpression(logCall1, e, lua.SyntaxKind.DivisionOperator, node);
+            const result = lua.createBinaryExpression(logCall1, e, lua.SyntaxKind.DivisionOperator, node);
+            if (expressionName === "log2" && context.luaTarget === LuaTarget.LuaJIT) {
+                // LuaJIT's math.log is occasionally one ulp away from an exact
+                // power of two. Match JavaScript's exact result for those values
+                // while preserving the raw result for ordinary inputs.
+                const rounded = lua.createCallExpression(
+                    lua.createTableIndexExpression(math, lua.createStringLiteral("floor")),
+                    [lua.createBinaryExpression(result, lua.createNumericLiteral(0.5), lua.SyntaxKind.AdditionOperator)]
+                );
+                const difference = lua.createCallExpression(
+                    lua.createTableIndexExpression(math, lua.createStringLiteral("abs")),
+                    [lua.createBinaryExpression(result, rounded, lua.SyntaxKind.SubtractionOperator)]
+                );
+                const isExactPower = lua.createBinaryExpression(
+                    difference,
+                    lua.createNumericLiteral(1e-12),
+                    lua.SyntaxKind.LessThanOperator
+                );
+                return lua.createBinaryExpression(
+                    lua.createBinaryExpression(isExactPower, rounded, lua.SyntaxKind.AndOperator),
+                    result,
+                    lua.SyntaxKind.OrOperator,
+                    node
+                );
+            }
+            return result;
         }
 
         // math.log(1 + x)
