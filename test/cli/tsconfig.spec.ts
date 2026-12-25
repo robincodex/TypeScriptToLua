@@ -5,17 +5,20 @@ import * as path from "path";
 import { locateConfigFile, parseConfigFileWithSystem } from "../../src/cli/tsconfig";
 import { normalizeSlashes } from "../../src/utils";
 
-let temp: string;
-beforeEach(async () => {
-    temp = await fs.mkdtemp(path.join(os.tmpdir(), "tstl-test-"));
+const originalWorkingDirectory = process.cwd();
+let temp = "";
+beforeEach(() => {
+    // Keep directory creation and chdir together so a late callback cannot change the next test's cwd.
+    temp = fs.mkdtempSync(path.join(os.tmpdir(), "tstl-test-"));
     process.chdir(temp);
 });
 
-const originalWorkingDirectory = process.cwd();
-afterEach(async () => {
+afterEach(() => {
     process.chdir(originalWorkingDirectory);
-    // TODO [node@12]: `rmdir` has `recursive` option
-    await fs.remove(temp);
+    if (temp) {
+        fs.removeSync(temp);
+        temp = "";
+    }
 });
 
 const locate = (project: string | undefined, fileNames: string[] = []) =>
@@ -23,12 +26,14 @@ const locate = (project: string | undefined, fileNames: string[] = []) =>
 
 const normalize = (name: string) => normalizeSlashes(fs.realpathSync(path.resolve(temp, name)));
 
-test("compiling a clean project creates nested output directories", async () => {
-    await fs.writeJson("tsconfig.json", { compilerOptions: { outDir: "build/lua" } });
-    await fs.writeFile("main.ts", "export const answer = 42;");
+test("compiling a clean project creates nested output directories", () => {
+    fs.writeJsonSync("tsconfig.json", { compilerOptions: { outDir: "build/lua" } });
+    fs.writeFileSync("main.ts", "export const answer = 42;");
 
-    execFileSync(process.execPath, [path.join(__dirname, "../../dist/tstl.js"), "-p", "tsconfig.json"]);
-    expect(await fs.readFile("build/lua/main.lua", "utf8")).toContain("42");
+    execFileSync(process.execPath, [path.join(__dirname, "../../dist/tstl.js"), "-p", "tsconfig.json"], {
+        timeout: 30000,
+    });
+    expect(fs.readFileSync("build/lua/main.lua", "utf8")).toContain("42");
 });
 
 describe("specified", () => {
