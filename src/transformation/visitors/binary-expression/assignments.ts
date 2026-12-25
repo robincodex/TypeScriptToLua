@@ -6,7 +6,7 @@ import { validateAssignment } from "../../utils/assignment-validation";
 import { createExportedIdentifier, getDependenciesOfSymbol, isSymbolExported } from "../../utils/export";
 import { createBoundedUnpackCall, wrapInTable } from "../../utils/lua-ast";
 import { LuaLibFeature, transformLuaLibFunction } from "../../utils/lualib";
-import { isArrayType, isDestructuringAssignment } from "../../utils/typescript";
+import { DestructuringAssignment, isArrayType, isDestructuringAssignment } from "../../utils/typescript";
 import { isArrayLength, transformDestructuringAssignment } from "./destructuring-assignments";
 import { isMultiReturnCall } from "../language-extensions/multi";
 import { cannotAssignToNodeOfKind, notAllowedOptionalAssignment } from "../../utils/diagnostics";
@@ -135,7 +135,7 @@ export function transformAssignmentWithRightPrecedingStatements(
 
 function transformDestructuredAssignmentExpression(
     context: TransformationContext,
-    expression: ts.DestructuringAssignment
+    expression: DestructuringAssignment
 ) {
     let { precedingStatements: rightPrecedingStatements, result: right } = transformInPrecedingStatementScope(
         context,
@@ -159,7 +159,7 @@ function transformDestructuredAssignmentExpression(
 
 export function transformAssignmentExpression(
     context: TransformationContext,
-    expression: ts.AssignmentExpression<ts.EqualsToken>
+    expression: ts.BinaryExpression
 ): lua.Expression {
     // Validate assignment
     const rightType = context.checker.getTypeAtLocation(expression.right);
@@ -210,8 +210,8 @@ export function transformAssignmentExpression(
 
 const canBeTransformedToLuaAssignmentStatement = (
     context: TransformationContext,
-    node: ts.DestructuringAssignment
-): node is ts.ArrayDestructuringAssignment =>
+    node: DestructuringAssignment
+): node is DestructuringAssignment & { readonly left: ts.ArrayLiteralExpression } =>
     ts.isArrayLiteralExpression(node.left) &&
     node.left.elements.every(element => {
         if (isArrayLength(context, element)) {
@@ -235,7 +235,7 @@ const canBeTransformedToLuaAssignmentStatement = (
 
 export function transformAssignmentStatement(
     context: TransformationContext,
-    expression: ts.AssignmentExpression<ts.EqualsToken>
+    expression: ts.BinaryExpression
 ): lua.Statement[] {
     // Validate assignment
     const rightType = context.checker.getTypeAtLocation(expression.right);

@@ -509,11 +509,10 @@ export function transpileModule(input: string, options: any = {}): any {
 
 export const pathIsAbsolute = (fileName: string) => path.isAbsolute(fileName);
 export const pathIsRelative = (fileName: string) => !path.isAbsolute(fileName);
-export const getParseTreeNode = (node: any) => node;
-export const getModifiers = (node: any) => node.modifiers;
-export const getDecorators = (node: any) =>
-    node.decorators ?? node.modifiers?.filter((modifier: any) => modifier.kind === SyntaxKind.Decorator);
-export const canHaveDecorators = (node: any) => (getDecorators(node)?.length ?? 0) > 0;
+export const getParseTreeNode = <T extends ast.Node>(node: T) => node;
+export const getModifiers = (node: ast.Node) => (guards.canHaveModifiers(node) ? node.modifiers : undefined);
+export const getDecorators = (node: ast.Node) => getModifiers(node)?.filter(guards.isDecorator);
+export const canHaveDecorators = (node: ast.Node) => (getDecorators(node)?.length ?? 0) > 0;
 export const getCombinedModifierFlags = (node: any) => {
     if (!node) return 0;
     if (typeof node.modifierFlags === "number") return node.modifierFlags;
@@ -721,8 +720,6 @@ export const formatDiagnosticsWithColorAndContext = formatDiagnostics;
 export const createDiagnosticReporter = () => (diagnostic: any) => console.error(formatDiagnostics([diagnostic]));
 
 export type Program = any;
-export type SourceFile = any;
-export type Node = any;
 export type TypeChecker = any;
 export type Type = any;
 export type Symbol = any;

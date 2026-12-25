@@ -1,6 +1,6 @@
 import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
-import { assertNever } from "../../utils";
+import { assert, assertNever } from "../../utils";
 import { FunctionVisitor, TransformationContext, Visitors } from "../context";
 import { undefinedInArrayLiteral, unsupportedAccessorInObjectLiteral } from "../utils/diagnostics";
 import { LuaLibFeature, transformLuaLibFunction } from "../utils/lualib";
@@ -56,7 +56,7 @@ const transformObjectLiteralExpression: FunctionVisitor<ts.ObjectLiteralExpressi
         // Transform key and cache preceding statements
         context.pushPrecedingStatements();
 
-        const name = element.name ? transformPropertyName(context, element.name) : undefined;
+        const name = ts.isSpreadAssignment(element) ? undefined : transformPropertyName(context, element.name);
 
         let precedingStatements = context.popPrecedingStatements();
         keyPrecedingStatements.push(precedingStatements);
@@ -72,6 +72,7 @@ const transformObjectLiteralExpression: FunctionVisitor<ts.ObjectLiteralExpressi
             properties.push(lua.createTableFieldExpression(expression, name, element));
             initializers.push(element.initializer);
         } else if (ts.isShorthandPropertyAssignment(element)) {
+            assert(ts.isIdentifier(element.name));
             const valueSymbol = context.checker.getShorthandAssignmentValueSymbol(element);
             if (valueSymbol) {
                 trackSymbolReference(context, valueSymbol, element.name);
@@ -123,7 +124,12 @@ const transformObjectLiteralExpression: FunctionVisitor<ts.ObjectLiteralExpressi
 
             // Cache computed property name in temp if before the last expression that generated preceding statements
             if (i <= lastPrecedingStatementsIndex && lua.isTableFieldExpression(property) && property.key) {
-                property.key = moveToPrecedingTemp(context, property.key, expression.properties[i].name);
+                const element = expression.properties[i];
+                property.key = moveToPrecedingTemp(
+                    context,
+                    property.key,
+                    ts.isSpreadAssignment(element) ? undefined : element.name
+                );
             }
 
             // Bubble up value's preceding statements

@@ -23,6 +23,7 @@ export function transformArrayBindingElement(
     } else if (ts.isIdentifier(name)) {
         return transformIdentifier(context, name);
     } else if (ts.isBindingElement(name)) {
+        if (!name.name) return lua.createAnonymousIdentifier(name);
         if (ts.isIdentifier(name.name)) {
             return transformIdentifier(context, name.name);
         } else {
@@ -96,7 +97,7 @@ export function transformBindingPattern(
 
                     // const { x } = ...;
                     //         ~
-                    if (ts.isIdentifier(element.name) && !element.propertyName) {
+                    if (element.name && ts.isIdentifier(element.name) && !element.propertyName) {
                         excludedProperties.push(element.name);
                     }
 

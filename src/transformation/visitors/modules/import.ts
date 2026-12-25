@@ -156,7 +156,7 @@ export const transformImportDeclaration: FunctionVisitor<ts.ImportDeclaration> =
     }
 
     // import type { a } from "./module";
-    if (statement.importClause.isTypeOnly) {
+    if (ts.isTypeOnlyImportDeclaration(statement.importClause)) {
         return undefined;
     }
 

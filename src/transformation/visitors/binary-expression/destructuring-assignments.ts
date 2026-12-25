@@ -1,11 +1,11 @@
 import * as ts from "../../../typescript";
 import { transformBinaryOperation } from ".";
 import * as lua from "../../../LuaAST";
-import { assertNever, cast } from "../../../utils";
+import { assert, assertNever, cast } from "../../../utils";
 import { TransformationContext } from "../../context";
 import { LuaLibFeature, transformLuaLibFunction } from "../../utils/lualib";
 import { transformInPrecedingStatementScope } from "../../utils/preceding-statements";
-import { isArrayType, isAssignmentPattern } from "../../utils/typescript";
+import { AssignmentPattern, DestructuringAssignment, isArrayType, isAssignmentPattern } from "../../utils/typescript";
 import { moveToPrecedingTemp } from "../expression-list";
 import { transformPropertyName } from "../literal";
 import {
@@ -38,7 +38,7 @@ export function isArrayLength(
 
 export function transformDestructuringAssignment(
     context: TransformationContext,
-    node: ts.DestructuringAssignment,
+    node: DestructuringAssignment,
     root: lua.Expression,
     rightHasPrecedingStatements: boolean
 ): lua.Statement[] {
@@ -47,7 +47,7 @@ export function transformDestructuringAssignment(
 
 export function transformAssignmentPattern(
     context: TransformationContext,
-    node: ts.AssignmentPattern,
+    node: AssignmentPattern,
     root: lua.Expression,
     rightHasPrecedingStatements: boolean
 ): lua.Statement[] {
@@ -200,6 +200,7 @@ function transformShorthandPropertyAssignment(
     root: lua.Expression
 ): lua.Statement[] {
     const result: lua.Statement[] = [];
+    assert(ts.isIdentifier(node.name));
     const assignmentVariableName = transformAssignmentLeftHandSideExpression(context, node.name);
     const extractionIndex = lua.createStringLiteral(node.name.text);
     const variableExtractionAssignmentStatements = transformAssignment(
@@ -314,9 +315,7 @@ function transformPropertyAssignment(
                 lua.SyntaxKind.EqualityOperator
             );
 
-            const ifBlock = lua.createBlock(
-                transformAssignmentStatement(context, node.initializer as ts.AssignmentExpression<ts.EqualsToken>)
-            );
+            const ifBlock = lua.createBlock(transformAssignmentStatement(context, node.initializer));
 
             destructureAssignmentStatements = [lua.createIfStatement(nilCondition, ifBlock, undefined, node)];
         }

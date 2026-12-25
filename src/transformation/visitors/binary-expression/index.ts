@@ -182,7 +182,7 @@ export const transformBinaryExpression: FunctionVisitor<ts.BinaryExpression> = (
 
     switch (operator) {
         case ts.SyntaxKind.EqualsToken:
-            return transformAssignmentExpression(context, node as ts.AssignmentExpression<ts.EqualsToken>);
+            return transformAssignmentExpression(context, node);
 
         case ts.SyntaxKind.InKeyword: {
             const lhs = context.transformExpression(node.left);
@@ -259,7 +259,7 @@ export function transformBinaryExpressionStatement(
         const token = unwrapCompoundAssignmentToken(operator);
         return transformCompoundAssignmentStatement(context, expression, expression.left, expression.right, token);
     } else if (operator === ts.SyntaxKind.EqualsToken) {
-        return transformAssignmentStatement(context, expression as ts.AssignmentExpression<ts.EqualsToken>);
+        return transformAssignmentStatement(context, expression);
     } else if (operator === ts.SyntaxKind.CommaToken) {
         const statements = [
             ...context.transformStatements(ts.factory.createExpressionStatement(expression.left)),

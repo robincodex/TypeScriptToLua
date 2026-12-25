@@ -2,11 +2,19 @@ import * as ts from "../../../typescript";
 import { findFirstNodeAbove } from ".";
 import { TransformationContext } from "../../context";
 
-export function isAssignmentPattern(node: ts.Node): node is ts.AssignmentPattern {
+export type AssignmentPattern = ts.ObjectLiteralExpression | ts.ArrayLiteralExpression;
+
+// TS7 aliases both destructuring forms to BinaryExpression without narrowing the left side.
+export type DestructuringAssignment = ts.BinaryExpression & {
+    readonly operatorToken: ts.EqualsToken;
+    readonly left: AssignmentPattern;
+};
+
+export function isAssignmentPattern(node: ts.Node): node is AssignmentPattern {
     return ts.isObjectLiteralExpression(node) || ts.isArrayLiteralExpression(node);
 }
 
-export function isDestructuringAssignment(node: ts.Node): node is ts.DestructuringAssignment {
+export function isDestructuringAssignment(node: ts.Node): node is DestructuringAssignment {
     return (
         ts.isBinaryExpression(node) &&
         node.operatorToken.kind === ts.SyntaxKind.EqualsToken &&
@@ -95,8 +103,8 @@ export function getSymbolOfNode(context: TransformationContext, node: ts.Node): 
     return (node as any).symbol ?? context.checker.getSymbolAtLocation(node);
 }
 
-export function isFirstDeclaration(context: TransformationContext, node: ts.Node) {
-    const namedNode = (node as ts.NamedDeclaration).name;
+export function isFirstDeclaration(context: TransformationContext, node: ts.Declaration) {
+    const namedNode = ts.getNameOfDeclaration(node);
     const symbol =
         getSymbolOfNode(context, node) ??
         (namedNode && ts.isIdentifier(namedNode) ? context.checker.getSymbolAtLocation(namedNode) : undefined);
