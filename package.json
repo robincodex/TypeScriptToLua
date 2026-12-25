@@ -1,7 +1,7 @@
 {
     "name": "@robincode/typescript-to-lua",
     "type": "commonjs",
-    "version": "1.37.6-v1",
+    "version": "1.37.6-v2",
     "description": "The robin fork of TypeScriptToLua for TypeScript 7.1.2 and LuaJIT.",
     "repository": {
         "type": "git",

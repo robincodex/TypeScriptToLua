@@ -32,14 +32,14 @@ Use TypeScript declaration files to describe existing LuaJIT APIs and work with 
 Use Node.js 26 to match CI. Install the exact revision you want from [npm](https://www.npmjs.com/package/@robincode/typescript-to-lua).
 
 ```bash
-npm install -D --save-exact typescript@7.1.2 @robincode/typescript-to-lua@1.37.6-v1
+npm install -D --save-exact typescript@7.1.2 @robincode/typescript-to-lua@1.37.6-v2
 npx tstl --version
 ```
 
 You can also download a `.tgz` asset from [GitHub Releases](https://github.com/robincodex/TypeScriptToLua/releases) and install it from your project directory. Use the filename from the release you chose.
 
 ```bash
-npm install -D --save-exact typescript@7.1.2 ./robincode-typescript-to-lua-1.37.6-v1.tgz
+npm install -D --save-exact typescript@7.1.2 ./robincode-typescript-to-lua-1.37.6-v2.tgz
 npx tstl --version
 ```
 
@@ -56,6 +56,6 @@ The npm trusted publisher uses the `npm` environment and the `release.yml` workf
 
 ## Versioning
 
-The version in `package.json` combines the upstream version and the fork revision. For example, `1.37.6-v1` is the first revision based on upstream `1.37.6`. The CLI, tarball and GitHub release tag use that exact version. Dry runs and retries keep the same version. Publishing an existing tag fails.
+The version in `package.json` combines the upstream version and the fork revision. For example, `1.37.6-v2` is the second revision based on upstream `1.37.6`. The CLI, tarball and GitHub release tag use that exact version. Dry runs and retries keep the same version. Publishing an existing tag fails.
 
-For the next revision, run `npm version 1.37.6-v2 --no-git-tag-version` and commit both `package.json` and `package-lock.json` before starting the release workflow. When adopting a new upstream version, restart the revision at `v1`, for example `1.37.7-v1`.
+For the next revision, run `npm version 1.37.6-v3 --no-git-tag-version` and commit both `package.json` and `package-lock.json` before starting the release workflow. When adopting a new upstream version, restart the revision at `v1`, for example `1.37.7-v1`.
