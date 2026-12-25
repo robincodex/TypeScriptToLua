@@ -1,4 +1,5 @@
 name: Release
+run-name: "${{ inputs.dry_run && '验证安装包' || '发布到 GitHub Releases' }} · ${{ github.ref_name }} · #${{ github.run_number }}"
 
 on:
   workflow_dispatch:
@@ -23,6 +24,7 @@ jobs:
     outputs:
       tag: ${{ steps.pack.outputs.tag }}
       filename: ${{ steps.pack.outputs.filename }}
+      sha256: ${{ steps.smoke.outputs.sha256 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -54,6 +56,7 @@ jobs:
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Install the tarball and execute compiled Lua
+        id: smoke
         env:
           FILENAME: ${{ steps.pack.outputs.filename }}
           VERSION: ${{ steps.pack.outputs.version }}
@@ -69,6 +72,12 @@ jobs:
           node_modules/.bin/tstl -p tsconfig.json
           cd out
           luajit -e 'assert(require("main").answer == 42)'
+
+          cd "$RUNNER_TEMP"
+          sha256=$(sha256sum "$FILENAME" | cut -d ' ' -f1)
+          echo "sha256=$sha256" >> "$GITHUB_OUTPUT"
+          printf '### Verified package\n\n`%s`\n\nSHA-256 `%s`\n\n```sh\nnpm install -D typescript@7.1.2 ./%s\n```\n' \
+            "$FILENAME" "$sha256" "$FILENAME" >> "$GITHUB_STEP_SUMMARY"
       - name: Save verified package
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -94,8 +103,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ needs.package.outputs.tag }}
           FILENAME: ${{ needs.package.outputs.filename }}
+          SHA256: ${{ needs.package.outputs.sha256 }}
         run: |
-          test -s "$FILENAME"
+          printf '%s  %s\n' "$SHA256" "$FILENAME" | sha256sum --check --strict
           refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
           if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
             echo "::error::Tag $TAG already exists. Start a new run for a new version."
@@ -104,5 +114,6 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$FILENAME"
           printf 'LuaJIT · TypeScript 7.1.2 · %s\n\n```sh\nnpm install -D typescript@7.1.2 %s\nnpx tstl --version\n```\n' \
             "$GITHUB_SHA" "$url" > "$RUNNER_TEMP/notes.md"
+          printf '\nSHA-256 `%s`\n' "$SHA256" >> "$RUNNER_TEMP/notes.md"
           gh release create "$TAG" "$FILENAME" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
             --title "TypeScriptToLua $TAG" --notes-file "$RUNNER_TEMP/notes.md"
