@@ -110,7 +110,10 @@ export const sys = {
             return undefined;
         }
     },
-    writeFile: (fileName: string, data: string) => fs.writeFileSync(fileName, data),
+    writeFile: (fileName: string, data: string) => {
+        fs.mkdirSync(path.dirname(fileName), { recursive: true });
+        fs.writeFileSync(fileName, data);
+    },
     fileExists: (fileName: string) => fs.existsSync(fileName),
     directoryExists: (directoryName: string) =>
         fs.existsSync(directoryName) && fs.statSync(directoryName).isDirectory(),

@@ -1,4 +1,5 @@
 import fs from "fs-extra";
+import { execFileSync } from "child_process";
 import * as os from "os";
 import * as path from "path";
 import { locateConfigFile, parseConfigFileWithSystem } from "../../src/cli/tsconfig";
@@ -21,6 +22,14 @@ const locate = (project: string | undefined, fileNames: string[] = []) =>
     locateConfigFile({ errors: [], fileNames, options: { project } });
 
 const normalize = (name: string) => normalizeSlashes(fs.realpathSync(path.resolve(temp, name)));
+
+test("compiling a clean project creates nested output directories", async () => {
+    await fs.writeJson("tsconfig.json", { compilerOptions: { outDir: "build/lua" } });
+    await fs.writeFile("main.ts", "export const answer = 42;");
+
+    execFileSync(process.execPath, [path.join(__dirname, "../../dist/tstl.js"), "-p", "tsconfig.json"]);
+    expect(await fs.readFile("build/lua/main.lua", "utf8")).toContain("42");
+});
 
 describe("specified", () => {
     for (const separator of process.platform === "win32" ? ["/", "\\"] : ["/"]) {
