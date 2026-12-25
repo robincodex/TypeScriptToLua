@@ -13,7 +13,6 @@
         "stripInternal": true,
 
         "strict": true,
-        "noCheck": true,
         "noUnusedLocals": true,
         "noUnusedParameters": true
     },
