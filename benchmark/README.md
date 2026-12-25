@@ -37,11 +37,14 @@ To add a new runtime benchmark (execution time), add a new file to `runtime_benc
 
 ### Running locally
 
-1. Create a benchmark baseline called "benchmark_baseline.json":
-   `tstl -p tsconfig.53.json && cd dist && lua -- run.lua benchmark_baseline.json`
-2. Make some changes to tstl.
-3. Create an updated benchmark and compare with the baseline:
-   `tstl -p tsconfig.53.json && cd dist && lua -- run.lua benchmark_updated.json benchmark_baseline.json`
-4. The above command will output comparison data as json to stdout.
-   If you provide a path as third argument the comparison data will be written to that path instead.
-   `tstl -p tsconfig.53.json && cd dist && lua -- run.lua benchmark_updated.json benchmark_baseline.json result.md`
+After running `npm ci` and `npm run build` in the repository root, run these commands from `benchmark/` with LuaJIT on your PATH.
+
+```sh
+node ../dist/tstl.js -p tsconfig.jit.json
+cd dist
+luajit -- run.lua baseline.json
+```
+
+After changing the compiler, rebuild it and recompile the benchmarks. From `benchmark/dist/`, run `luajit -- run.lua updated.json baseline.json result.md` to save the comparison as JSON and Markdown.
+
+The Linux CI job uploads the raw results as the `luajit-benchmarks` artifact.
