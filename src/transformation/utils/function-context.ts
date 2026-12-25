@@ -131,8 +131,12 @@ function getFunctionInitializer(
                 if (initializer && (ts.isFunctionExpression(initializer) || ts.isArrowFunction(initializer)))
                     return initializer;
             }
-            const bindingParent = ts.isBindingElement(declaration) ? declaration.parent : undefined;
-            if (bindingParent && ts.isArrayBindingPattern(bindingParent)) {
+            if (
+                ts.isBindingElement(declaration) &&
+                declaration.parent &&
+                ts.isArrayBindingPattern(declaration.parent)
+            ) {
+                const bindingParent = declaration.parent;
                 const variableDeclaration = bindingParent.parent;
                 if (ts.isVariableDeclaration(variableDeclaration) && variableDeclaration.initializer) {
                     const initializer = unwrapFunctionExpression(variableDeclaration.initializer);
@@ -152,6 +156,7 @@ function getFunctionInitializer(
             const index = variableDeclaration.name.elements.findIndex(
                 element =>
                     ts.isBindingElement(element) &&
+                    element.name !== undefined &&
                     ts.isIdentifier(element.name) &&
                     element.name.text === unwrapped.text
             );
@@ -455,7 +460,9 @@ export function getCallContextType(context: TransformationContext, callExpressio
         const hasExplicitNonVoidThis = returnedSignatures.some(signature => {
             const declaration = signature.getDeclaration?.();
             if (!declaration) return false;
-            const explicitThis = getExplicitThisParameter(declaration);
+            const explicitThis = ts.isSignatureDeclaration(declaration)
+                ? getExplicitThisParameter(declaration)
+                : undefined;
             const explicitText = getExplicitThisText(declaration.getText?.());
             return (
                 (explicitThis !== undefined && explicitThis.type?.kind !== ts.SyntaxKind.VoidKeyword) ||
@@ -597,6 +604,7 @@ export function getCallContextType(context: TransformationContext, callExpressio
                     let current: ts.Expression | undefined = ts.skipOuterExpressions(initialExpression);
                     for (let depth = 0; current && depth < 4; depth++) {
                         if (ts.isIdentifier(current)) {
+                            const identifier = current;
                             const next =
                                 (context.checker
                                     .getSymbolAtLocation(current)
@@ -607,7 +615,7 @@ export function getCallContextType(context: TransformationContext, callExpressio
                                 findChildNodes(context.sourceFile, ts.isVariableDeclaration).find(
                                     declaration =>
                                         ts.isIdentifier(declaration.name) &&
-                                        declaration.name.text === current!.text &&
+                                        declaration.name.text === identifier.text &&
                                         declaration.initializer
                                 );
                             current = next?.initializer ? ts.skipOuterExpressions(next.initializer) : undefined;
@@ -728,193 +736,6 @@ export function getCallContextType(context: TransformationContext, callExpressio
         callContextTypes.set(callExpression, ContextType.Void);
         return ContextType.Void;
     }
-
-    const methodReference = rootDeclarations.some(declaration => {
-        if (!ts.isVariableDeclaration(declaration) || !declaration.initializer) return false;
-        const initializer = unwrapFunctionExpression(declaration.initializer) ?? declaration.initializer;
-        if (!ts.isPropertyAccessExpression(initializer)) return false;
-        if (ts.isIdentifier(initializer.expression)) {
-            const baseDeclarations =
-                context.checker.getSymbolAtLocation(initializer.expression)?.getDeclarations() ?? [];
-            for (const baseDeclaration of baseDeclarations) {
-                if (!ts.isVariableDeclaration(baseDeclaration) || !baseDeclaration.initializer) continue;
-                const baseInitializer = unwrapFunctionExpression(baseDeclaration.initializer);
-
-                if (!baseInitializer || !ts.isObjectLiteralExpression(baseInitializer)) continue;
-                const property = [
-                    ...baseInitializer.properties,
-                    ...findChildNodes(baseInitializer, ts.isPropertyAssignment),
-                ].find(
-                    candidate =>
-                        ts.isPropertyAssignment(candidate) &&
-                        ((ts.isIdentifier(candidate.name) && candidate.name.text === initializer.name.text) ||
-                            (ts.isStringLiteral(candidate.name) && candidate.name.text === initializer.name.text))
-                );
-                if (property && ts.isPropertyAssignment(property)) {
-                    const referencedContext = getReferencedFunctionContext(context, property.initializer);
-                    if (referencedContext !== undefined) return referencedContext === ContextType.NonVoid;
-                }
-            }
-        }
-        const methodDeclaration = context.checker
-            .getSymbolAtLocation(initializer.name)
-            ?.getDeclarations?.()
-            ?.find(d => ts.isMethodDeclaration(d) || ts.isMethodSignature(d) || ts.isFunctionDeclaration(d));
-        if (!methodDeclaration) return false;
-        if (
-            ts.isMethodDeclaration(methodDeclaration) &&
-            methodDeclaration.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)
-        ) {
-            const explicitThis = getExplicitThisParameter(methodDeclaration);
-            const explicitThisText = getExplicitThisText(methodDeclaration.getText?.());
-            if (
-                (!explicitThis && !explicitThisText) ||
-                explicitThis?.type?.kind === ts.SyntaxKind.VoidKeyword ||
-                explicitThisText?.trim() === "void"
-            ) {
-                return false;
-            }
-        }
-        if (
-            getFunctionContextType(context, context.checker.getTypeAtLocation(methodDeclaration)) ===
-                ContextType.Void ||
-            hasNoSelfScopeInSource(methodDeclaration)
-        ) {
-            return false;
-        }
-        return (
-            !hasNoSelfAncestor(methodDeclaration) &&
-            !hasNoSelfNamespaceAncestor(methodDeclaration) &&
-            !hasNoSelfAnnotationInSource(context, methodDeclaration)
-        );
-    });
-    const propertyMethodReference = (() => {
-        if (!calledExpression || !ts.isPropertyAccessExpression(calledExpression)) return undefined;
-        const propertyDeclaration = context.checker
-            .getSymbolAtLocation(calledExpression.name)
-            ?.getDeclarations?.()
-            ?.find(
-                declaration =>
-                    ts.isPropertyAssignment(declaration) ||
-                    ts.isPropertyDeclaration(declaration) ||
-                    ts.isPropertySignature(declaration)
-            );
-        let initializer =
-            propertyDeclaration && "initializer" in propertyDeclaration ? propertyDeclaration.initializer : undefined;
-        if (!initializer && ts.isIdentifier(calledExpression.expression)) {
-            const baseDeclarations =
-                context.checker.getSymbolAtLocation(calledExpression.expression)?.getDeclarations?.() ?? [];
-            for (const baseDeclaration of baseDeclarations) {
-                if (!ts.isVariableDeclaration(baseDeclaration) || !baseDeclaration.initializer) continue;
-                const baseInitializer = unwrapFunctionExpression(baseDeclaration.initializer);
-
-                if (baseInitializer && ts.isIdentifier(baseInitializer)) {
-                    const referencedDeclarations =
-                        context.checker.getSymbolAtLocation(baseDeclaration.initializer)?.getDeclarations?.() ??
-                        context.checker.getSymbolAtLocation(baseInitializer)?.getDeclarations?.() ??
-                        [];
-                    for (const referencedDeclaration of referencedDeclarations) {
-                        if (!ts.isVariableDeclaration(referencedDeclaration) || !referencedDeclaration.initializer)
-                            continue;
-                        const referencedInitializer = unwrapFunctionExpression(referencedDeclaration.initializer);
-                        if (!referencedInitializer || !ts.isObjectLiteralExpression(referencedInitializer)) continue;
-                        const property = [
-                            ...referencedInitializer.properties,
-                            ...findChildNodes(referencedInitializer, ts.isPropertyAssignment),
-                        ].find(
-                            candidate =>
-                                ts.isPropertyAssignment(candidate) &&
-                                ((ts.isIdentifier(candidate.name) &&
-                                    candidate.name.text === calledExpression.name.text) ||
-                                    (ts.isStringLiteral(candidate.name) &&
-                                        candidate.name.text === calledExpression.name.text))
-                        );
-                        if (property && ts.isPropertyAssignment(property)) {
-                            initializer = property.initializer;
-                            break;
-                        }
-                    }
-                }
-                if (initializer) break;
-                if (baseInitializer && ts.isNewExpression(baseInitializer)) {
-                    const instanceType = context.checker.getTypeAtLocation(baseInitializer);
-                    const member = instanceType.getProperty?.(calledExpression.name.text);
-                    for (const memberDeclaration of member?.getDeclarations?.() ?? []) {
-                        if (ts.isMethodDeclaration(memberDeclaration) || ts.isMethodSignature(memberDeclaration)) {
-                            if (
-                                hasNoSelfAncestor(memberDeclaration) ||
-                                hasNoSelfNamespaceAncestor(memberDeclaration) ||
-                                hasNoSelfAnnotationInSource(context, memberDeclaration) ||
-                                hasNoSelfScopeInSource(memberDeclaration)
-                            ) {
-                                return ContextType.Void;
-                            }
-                            const explicitThis = getExplicitThisParameter(memberDeclaration);
-                            return explicitThis?.type?.kind === ts.SyntaxKind.VoidKeyword
-                                ? ContextType.Void
-                                : ContextType.NonVoid;
-                        }
-                        if (
-                            (ts.isPropertyDeclaration(memberDeclaration) ||
-                                ts.isPropertyAssignment(memberDeclaration)) &&
-                            memberDeclaration.initializer
-                        ) {
-                            const memberContext = getReferencedFunctionContext(context, memberDeclaration.initializer);
-                            if (memberContext !== undefined) return memberContext;
-                        }
-                    }
-                }
-                if (!baseInitializer || !ts.isObjectLiteralExpression(baseInitializer)) continue;
-                const properties = [
-                    ...baseInitializer.properties,
-                    ...findChildNodes(baseInitializer, ts.isPropertyAssignment),
-                ];
-                const property = properties.find(
-                    candidate =>
-                        ts.isPropertyAssignment(candidate) &&
-                        ((ts.isIdentifier(candidate.name) && candidate.name.text === calledExpression.name.text) ||
-                            (ts.isStringLiteral(candidate.name) && candidate.name.text === calledExpression.name.text))
-                );
-                if (property && ts.isPropertyAssignment(property)) {
-                    initializer = property.initializer;
-                    break;
-                }
-            }
-        }
-        if (!initializer) return undefined;
-        const referencedContext = getReferencedFunctionContext(context, initializer);
-        if (referencedContext !== undefined) return referencedContext;
-        if (!ts.isPropertyAccessExpression(initializer)) return undefined;
-        const methodDeclaration = context.checker
-            .getSymbolAtLocation(initializer.name)
-            ?.getDeclarations?.()
-            ?.find(d => ts.isMethodDeclaration(d) || ts.isMethodSignature(d) || ts.isFunctionDeclaration(d));
-        if (!methodDeclaration) return undefined;
-        if (
-            ts.isMethodDeclaration(methodDeclaration) &&
-            methodDeclaration.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.StaticKeyword)
-        ) {
-            const explicitThis = getExplicitThisParameter(methodDeclaration);
-            const explicitThisText = getExplicitThisText(methodDeclaration.getText?.());
-            if (
-                (!explicitThis && !explicitThisText) ||
-                explicitThis?.type?.kind === ts.SyntaxKind.VoidKeyword ||
-                explicitThisText?.trim() === "void"
-            ) {
-                return undefined;
-            }
-        }
-        if (
-            getFunctionContextType(context, context.checker.getTypeAtLocation(methodDeclaration)) === ContextType.Void
-        ) {
-            return undefined;
-        }
-        return !hasNoSelfAncestor(methodDeclaration) &&
-            !hasNoSelfNamespaceAncestor(methodDeclaration) &&
-            !hasNoSelfAnnotationInSource(context, methodDeclaration)
-            ? ContextType.NonVoid
-            : ContextType.Void;
-    })();
 
     if (
         calledExpression &&
@@ -1056,8 +877,8 @@ export function getCallContextType(context: TransformationContext, callExpressio
 
     let contextType = ContextType.None;
 
-    if (signatureDeclaration) {
-        contextType = computeDeclarationContextType(context, signatureDeclaration, true);
+    if (signatureDeclaration && ts.isSignatureDeclaration(signatureDeclaration)) {
+        contextType = computeDeclarationContextType(context, signatureDeclaration);
     } else {
         // No signature declaration could be resolved, so instead try to see if the declaration is in a
         // noSelfInFile file
@@ -1412,6 +1233,7 @@ function getReferencedFunctionContext(
                 if (initializer) {
                     const unwrappedInitializer = unwrapFunctionExpression(initializer);
                     if (
+                        unwrappedInitializer &&
                         ts.isFunctionExpression(unwrappedInitializer) &&
                         ts.isVariableDeclaration(declaration) &&
                         declaration.type
@@ -1465,6 +1287,7 @@ function getReferencedFunctionContext(
                 if (initializer) {
                     const unwrappedInitializer = unwrapFunctionExpression(initializer);
                     if (
+                        unwrappedInitializer &&
                         ts.isFunctionExpression(unwrappedInitializer) &&
                         ts.isVariableDeclaration(declaration) &&
                         declaration.type
@@ -1512,11 +1335,10 @@ function getReferencedFunctionContext(
         const returnType = resolvedSignature?.getReturnType?.();
         const signatures = returnType ? context.checker.getSignaturesOfType(returnType, ts.SignatureKind.Call) : [];
         const contexts = signatures
-            .flatMap(signature =>
-                signature.getDeclaration?.()
-                    ? [getReferencedFunctionContext(context, signature.getDeclaration(), seen)]
-                    : []
-            )
+            .map(signature => {
+                const declaration = signature.getDeclaration();
+                return declaration && getReferencedFunctionContext(context, declaration, seen);
+            })
             .filter((value): value is ContextType => value !== undefined);
         if (contexts.length > 0) return reduceContextTypes(contexts);
     }
@@ -1590,11 +1412,7 @@ function getAssignedPropertyFunctionContext(
     }
 }
 
-function computeDeclarationContextType(
-    context: TransformationContext,
-    signatureDeclaration: ts.SignatureDeclaration,
-    recoverDetachedThis = false
-) {
+function computeDeclarationContextType(context: TransformationContext, signatureDeclaration: ts.SignatureDeclaration) {
     const fullText = signatureDeclaration.getFullText?.();
     const signatureFileName = signatureDeclaration.getSourceFile?.().fileName ?? "";
     const isLuaLibContext = /[\\/]src[\\/]lualib[\\/]/.test(context.sourceFile.fileName);
@@ -1786,10 +1604,7 @@ function computeDeclarationContextType(
     return ContextType.NonVoid;
 }
 
-export function hasNoSelfAnnotationInSource(
-    context: TransformationContext,
-    declaration: ts.SignatureDeclaration
-): boolean {
+export function hasNoSelfAnnotationInSource(context: TransformationContext, declaration: ts.Declaration): boolean {
     const sourceFileName = declaration.getSourceFile?.().fileName;
     if (!sourceFileName) return false;
     const sourceFile = context.program.getSourceFiles().find(file => file.fileName === sourceFileName);
@@ -1832,7 +1647,6 @@ export function hasNoSelfAnnotationInSource(
         const text = current.getFullText?.() ?? "";
         const isClassOrInterface =
             ts.isClassDeclaration(current) || ts.isClassExpression(current) || ts.isInterfaceDeclaration(current);
-        const isNamespace = ts.isModuleDeclaration(current);
         if (
             !ts.isSourceFile(current) &&
             /@noSelf(?:\s|\*|$)/.test(text) &&
@@ -1865,12 +1679,8 @@ function reduceContextTypes(contexts: ContextType[]): ContextType {
 }
 
 function getSignatureDeclarations(context: TransformationContext, signature: ts.Signature): ts.SignatureDeclaration[] {
-    if (signature.compositeSignatures) {
-        return signature.compositeSignatures.flatMap(s => getSignatureDeclarations(context, s));
-    }
-
     const signatureDeclaration = signature.getDeclaration();
-    if (!signatureDeclaration) {
+    if (!signatureDeclaration || !ts.isSignatureDeclaration(signatureDeclaration)) {
         return [];
     }
 
@@ -1893,7 +1703,11 @@ function getSignatureDeclarations(context: TransformationContext, signature: ts.
         ts.isObjectLiteralExpression(signatureDeclaration.parent) &&
         !getExplicitThisParameter(signatureDeclaration)
     ) {
-        inferredType = context.checker.getContextualTypeForObjectLiteralElement(signatureDeclaration);
+        const objectType = context.checker.getContextualType(signatureDeclaration.parent);
+        const name = signatureDeclaration.name;
+        if (objectType && ts.isPropertyNameLiteral(name)) {
+            inferredType = context.checker.getTypeOfPropertyOfType(objectType, name.text);
+        }
     } else if (
         (ts.isFunctionExpression(signatureDeclaration) || ts.isArrowFunction(signatureDeclaration)) &&
         !hasExplicitThis
@@ -1903,10 +1717,10 @@ function getSignatureDeclarations(context: TransformationContext, signature: ts.
     }
 
     if (inferredType) {
-        const inferredSignatures = getAllCallSignatures(inferredType);
-        if (inferredSignatures.length > 0) {
-            return inferredSignatures.map(s => s.getDeclaration());
-        }
+        const declarations = getAllCallSignatures(inferredType)
+            .map(s => s.getDeclaration())
+            .filter(d => d !== undefined && ts.isSignatureDeclaration(d));
+        if (declarations.length > 0) return declarations;
     }
 
     return [signatureDeclaration];
