@@ -2,24 +2,24 @@
     <img src="logo-hq.png?raw=true" alt="TypeScriptToLua" width="256" />
     <h1>
         <p>TypeScriptToLua</p>
-        <a href="https://github.com/TypeScriptToLua/TypeScriptToLua/actions"><img alt="CI status" src="https://github.com/TypeScriptToLua/TypeScriptToLua/workflows/CI/badge.svg" /></a>
-        <a href="https://codecov.io/gh/TypeScriptToLua/TypeScriptToLua"><img alt="Coverage" src="https://img.shields.io/codecov/c/gh/TypeScriptToLua/TypeScriptToLua.svg?logo=codecov" /></a>
+        <a href="https://github.com/robincodex/TypeScriptToLua/actions/workflows/ci.yml"><img alt="robin CI" src="https://github.com/robincodex/TypeScriptToLua/actions/workflows/ci.yml/badge.svg?branch=robin" /></a>
+        <a href="https://github.com/robincodex/TypeScriptToLua/actions/workflows/release.yml"><img alt="robin release workflow" src="https://github.com/robincodex/TypeScriptToLua/actions/workflows/release.yml/badge.svg?branch=robin" /></a>
         <a href="https://discord.gg/BWAq58Y"><img alt="Chat with us!" src="https://img.shields.io/discord/515854149821267971.svg?colorB=7581dc&logo=discord&logoColor=white"></a>
     </h1>
-    <a href="https://typescripttolua.github.io/" target="_blank">Documentation</a>
+    <a href="https://typescripttolua.github.io/" target="_blank">Upstream documentation</a>
     |
-    <a href="https://typescripttolua.github.io/play/" target="_blank">Try Online</a>
+    <a href="https://typescripttolua.github.io/play/" target="_blank">Upstream playground</a>
     |
-    <a href="https://github.com/TypeScriptToLua/TypeScriptToLua/blob/master/CHANGELOG.md">Changelog</a>
+    <a href="https://github.com/robincodex/TypeScriptToLua/releases">Releases</a>
     |
-    <a href="https://github.com/TypeScriptToLua/TypeScriptToLua/blob/master/CONTRIBUTING.md">Contribution guidelines</a>
+    <a href="CONTRIBUTING.md">Contribution guidelines</a>
 </div>
 
 ---
 
-A generic TypeScript to Lua transpiler. Write your code in TypeScript and publish Lua!
+The `robin` branch of this fork uses TypeScript 7.1.2 and targets LuaJIT exclusively.
 
-Large projects written in Lua can become hard to maintain and make it easy to make mistakes. Writing code in TypeScript instead improves maintainability, readability and robustness, with the added bonus of good [tooling] support (including [ESLint], [Prettier], [Visual Studio Code] and [WebStorm]). This project is useful in any environment where Lua code is accepted, with the powerful option of simply declaring any existing API using TypeScript declaration files.
+Use TypeScript declaration files to describe existing LuaJIT APIs and work with familiar [tooling] such as [ESLint], [Prettier], [Visual Studio Code] and [WebStorm].
 
 [tooling]: https://typescripttolua.github.io/docs/editor-support
 [eslint]: https://eslint.org/
@@ -29,18 +29,21 @@ Large projects written in Lua can become hard to maintain and make it easy to ma
 
 ## Getting Started
 
-To install TypeScriptToLua add the `typescript-to-lua` npm package:
+Use Node.js 26 to match CI. Download the `.tgz` asset from [GitHub Releases](https://github.com/robincodex/TypeScriptToLua/releases) and save it in your project. Replace `N` below with the run number in the downloaded filename.
 
 ```bash
-$ npm install -D typescript-to-lua
+npm install -D typescript@7.1.2 ./robincodex-typescript-to-lua-1.37.6-robin.N.tgz
+npx tstl --version
 ```
 
-This branch targets TypeScript 7.1.2 and LuaJIT. Other Lua runtime targets are no longer part of the supported command-line surface.
+The tarball installs `@robincodex/typescript-to-lua` and the `tstl` command. You can also use the direct download URL in each release's installation instructions. The fork does not publish packages to the npm registry.
 
-This package includes the `tstl` command line application, which can be used similarly to `tsc`:
+## Running CI and publishing a release
 
-```
-$ npx tstl
-```
+[CI](https://github.com/robincodex/TypeScriptToLua/actions/workflows/ci.yml) builds and tests pushes and pull requests targeting `robin` on Linux and Windows. Linux also runs the LuaJIT benchmarks.
 
-For more information, check out [Getting Started](https://typescripttolua.github.io/docs/getting-started) in our documentation.
+1. Open [Actions → Release](https://github.com/robincodex/TypeScriptToLua/actions/workflows/release.yml), choose **Run workflow** and select `robin`.
+2. Check `dry_run` to test packaging only. Leave it unchecked to create a GitHub Release with the verified tarball.
+3. Start the run. After CI passes, the workflow installs the tarball in a new project, compiles a sample and runs it with LuaJIT. The `robin-package` artifact remains available for seven days, including for dry runs.
+
+The workflow takes the base version from `package.json` and appends the Release run number. For example, run 12 at base version `1.37.6` produces version `1.37.6-robin.12` and tag `robin-v1.37.6-12`. Dry runs consume a run number without creating a tag or release.
