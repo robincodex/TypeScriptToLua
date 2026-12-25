@@ -29,14 +29,14 @@ Use TypeScript declaration files to describe existing LuaJIT APIs and work with 
 
 ## Getting Started
 
-Use Node.js 26 to match CI. Download the `.tgz` asset from [GitHub Releases](https://github.com/robincodex/TypeScriptToLua/releases) and save it in your project. Replace `N` below with the run number in the downloaded filename.
+Use Node.js 26 to match CI. Download the `.tgz` asset from [GitHub Releases](https://github.com/robincodex/TypeScriptToLua/releases) and save it in your project. Use the filename from the release you chose.
 
 ```bash
-npm install -D typescript@7.1.2 ./robincode-typescript-to-lua-1.37.6-robin.N.tgz
+npm install -D --save-exact typescript@7.1.2 ./robincode-typescript-to-lua-1.37.6-v1.tgz
 npx tstl --version
 ```
 
-The tarball installs `@robincode/typescript-to-lua` and the `tstl` command. You can also use the direct download URL in each release's installation instructions. The fork does not publish packages to the npm registry.
+This example installs `@robincode/typescript-to-lua@1.37.6-v1` and the `tstl` command. You can also use the direct download URL in each release's installation instructions. This fork currently distributes packages through GitHub Releases only.
 
 ## Running CI and publishing a release
 
@@ -46,4 +46,8 @@ The tarball installs `@robincode/typescript-to-lua` and the `tstl` command. You 
 2. Check `dry_run` to test packaging only. Leave it unchecked to create a GitHub Release with the verified tarball.
 3. Start the run. After CI passes, the workflow installs the tarball in a new project, compiles a sample and runs it with LuaJIT. The `robin-package` artifact remains available for seven days, including for dry runs.
 
-The workflow takes the base version from `package.json` and appends the Release run number. For example, run 12 at base version `1.37.6` produces version `1.37.6-robin.12` and tag `robin-v1.37.6-12`. Dry runs consume a run number without creating a tag or release.
+## Versioning
+
+The version in `package.json` combines the upstream version and the fork revision. For example, `1.37.6-v1` is the first revision based on upstream `1.37.6`. The CLI, tarball and GitHub release tag use that exact version. Dry runs and retries keep the same version. Publishing an existing tag fails.
+
+For the next revision, run `npm version 1.37.6-v2 --no-git-tag-version` and commit both `package.json` and `package-lock.json` before starting the release workflow. When adopting a new upstream version, restart the revision at `v1`, for example `1.37.7-v1`.
