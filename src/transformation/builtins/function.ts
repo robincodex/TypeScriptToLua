@@ -1,7 +1,7 @@
 import * as ts from "../../typescript";
 import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
-import { unsupportedForTarget, unsupportedProperty, unsupportedSelfFunctionConversion } from "../utils/diagnostics";
+import { unsupportedProperty, unsupportedSelfFunctionConversion } from "../utils/diagnostics";
 import { ContextType, getFunctionContextType, getFunctionContextTypeAtLocation } from "../utils/function-context";
 import { LuaLibFeature, transformLuaLibFunction } from "../utils/lualib";
 import { transformCallAndArguments } from "../visitors/call";

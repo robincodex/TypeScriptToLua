@@ -136,7 +136,7 @@ export interface LuaLibFeatureInfo {
 
 export type LuaLibModulesInfo = Record<LuaLibFeature, LuaLibFeatureInfo>;
 
-export function resolveLuaLibDir(luaTarget: LuaTarget) {
+export function resolveLuaLibDir(_luaTarget: LuaTarget) {
     // Jest loads the TypeScript sources as ES modules, where Node does not
     // provide `__dirname`. The built CommonJS package still has it available.
     const moduleDirectory = typeof __dirname === "string" ? __dirname : path.resolve(process.cwd(), "dist");

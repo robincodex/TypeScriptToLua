@@ -60,7 +60,7 @@ export function getNumberLiteralValue(expression?: lua.Expression) {
 }
 
 export function createUnpackCall(
-    context: TransformationContext,
+    _context: TransformationContext,
     expression: lua.Expression,
     tsOriginal?: ts.Node
 ): lua.Expression {
@@ -70,7 +70,7 @@ export function createUnpackCall(
 }
 
 export function createBoundedUnpackCall(
-    context: TransformationContext,
+    _context: TransformationContext,
     expression: lua.Expression,
     maxUnpackItem: number,
     tsOriginal?: ts.Node

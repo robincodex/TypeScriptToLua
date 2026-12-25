@@ -31,7 +31,7 @@ export function createShorthandIdentifier(
     return transformIdentifierWithSymbol(context, propertyIdentifier, valueSymbol);
 }
 
-const transformNumericLiteralExpression: FunctionVisitor<ts.NumericLiteral> = (expression, context) => {
+const transformNumericLiteralExpression: FunctionVisitor<ts.NumericLiteral> = expression => {
     if (expression.text === "Infinity") {
         return lua.createTableIndexExpression(
             lua.createIdentifier("math"),

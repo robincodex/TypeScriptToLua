@@ -486,7 +486,6 @@ export function transformFunctionToExpression(
         }
     }
     if (ts.isArrowFunction(node)) {
-        const isLuaLibSource = /[\\/]src[\\/]lualib[\\/]/.test(context.sourceFile.fileName);
         let parent = node.parent;
         while (
             parent &&

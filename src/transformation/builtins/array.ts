@@ -29,7 +29,7 @@ export function transformArrayConstructorCall(
     }
 }
 
-function createTableLengthExpression(context: TransformationContext, expression: lua.Expression, node?: ts.Expression) {
+function createTableLengthExpression(expression: lua.Expression, node?: ts.Expression) {
     return lua.createUnaryExpression(expression, lua.SyntaxKind.LengthOperator, node);
 }
 
@@ -49,7 +49,7 @@ function transformSingleElementArrayPush(
 
     // #array + 1
     let lengthExpression: lua.Expression = lua.createBinaryExpression(
-        createTableLengthExpression(context, arrayIdentifier),
+        createTableLengthExpression(arrayIdentifier),
         lua.createNumericLiteral(1),
         lua.SyntaxKind.AdditionOperator
     );
@@ -222,7 +222,7 @@ export function transformArrayProperty(
     switch (node.name.text) {
         case "length":
             const expression = context.transformExpression(node.expression);
-            return createTableLengthExpression(context, expression, node);
+            return createTableLengthExpression(expression, node);
         default:
             return undefined;
     }

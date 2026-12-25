@@ -4,7 +4,7 @@ import * as ts from "../typescript";
 import * as fs from "fs";
 import { EmitHost, ProcessedFile } from "./utils";
 import { SourceNode } from "source-map";
-import { getEmitPathRelativeToOutDir, getProjectRoot, getSourceDir } from "./transpiler";
+import { getEmitPathRelativeToOutDir, getSourceDir } from "./transpiler";
 import { formatPathToLuaPath, normalizeSlashes, trimExtension } from "../utils";
 import { couldNotReadDependency, couldNotResolveRequire } from "./diagnostics";
 import { BuildMode, CompilerOptions } from "../CompilerOptions";
@@ -362,7 +362,11 @@ class ResolutionContext {
     }
 
     // Taken from TS and modified: https://github.com/microsoft/TypeScript/blob/88a1e3a1dd8d2d86e844ff1c16d5f041cebcfdb9/src/compiler/moduleSpecifiers.ts#L562
-    private tryGetModuleNameFromPaths(relativeToBaseUrl: string, paths: ts.MapLike<string[]>, baseUrl: string) {
+    private tryGetModuleNameFromPaths(
+        relativeToBaseUrl: string,
+        paths: Record<string, readonly string[]>,
+        baseUrl: string
+    ) {
         const relativeImport = removeTrailingDirectorySeparator(normalizeSlashes(relativeToBaseUrl));
         for (const [importPattern, targetPatterns] of Object.entries(paths)) {
             const pattern = removeFileExtension(normalizeSlashes(importPattern));

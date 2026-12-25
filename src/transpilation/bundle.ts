@@ -12,7 +12,7 @@ const createModulePath = (pathToResolve: string, program: ts.Program) =>
     escapeString(formatPathToLuaPath(trimExtension(getEmitPathRelativeToOutDir(pathToResolve, program))));
 
 // Override `require` to read from ____modules table.
-function requireOverride(options: CompilerOptions) {
+function requireOverride() {
     const runModule = 'if (select("#", ...) > 0) then value = module(...) else value = module(file) end';
     return `
 local ____modules = {}
@@ -124,7 +124,7 @@ export function getBundleResult(program: ts.Program, files: ProcessedFile[]): [t
         footers.push(`${sourceMapTracebackBundlePlaceholder}\n`);
     }
 
-    const sourceChunks = [requireOverride(options), moduleTable, ...footers, entryPoint];
+    const sourceChunks = [requireOverride(), moduleTable, ...footers, entryPoint];
 
     if (!options.noHeader) {
         sourceChunks.unshift(tstlHeader);
