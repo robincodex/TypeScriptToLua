@@ -53,8 +53,8 @@ export function getProgramTranspileResult(
 
         if (targetSourceFiles) {
             for (const sourceFile of targetSourceFiles) {
-                preEmitDiagnostics.push(...program.getSyntacticDiagnostics(sourceFile));
-                preEmitDiagnostics.push(...program.getSemanticDiagnostics(sourceFile));
+                preEmitDiagnostics.push(...program.getSyntacticDiagnostics(sourceFile.fileName));
+                preEmitDiagnostics.push(...program.getSemanticDiagnostics(sourceFile.fileName));
             }
         } else {
             preEmitDiagnostics.push(...program.getSyntacticDiagnostics());

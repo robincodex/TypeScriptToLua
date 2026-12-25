@@ -107,22 +107,23 @@ export const optionDeclarations: CommandLineOption[] = [
 ];
 
 export function updateParsedConfigFile(parsedConfigFile: ts.ParsedCommandLine): ParsedCommandLine {
+    const raw = (parsedConfigFile.raw ??= {});
     let hasRootLevelOptions = false;
-    for (const [name, rawValue] of Object.entries(parsedConfigFile.raw)) {
+    for (const [name, rawValue] of Object.entries(raw)) {
         const option = optionDeclarations.find(option => option.name === name);
         if (!option) continue;
 
-        if (parsedConfigFile.raw.tstl === undefined) parsedConfigFile.raw.tstl = {};
-        parsedConfigFile.raw.tstl[name] = rawValue;
+        if (raw.tstl === undefined) raw.tstl = {};
+        raw.tstl[name] = rawValue;
         hasRootLevelOptions = true;
     }
 
-    if (parsedConfigFile.raw.tstl) {
+    if (raw.tstl) {
         if (hasRootLevelOptions) {
-            parsedConfigFile.errors.push(cliDiagnostics.tstlOptionsAreMovingToTheTstlObject(parsedConfigFile.raw.tstl));
+            parsedConfigFile.errors.push(cliDiagnostics.tstlOptionsAreMovingToTheTstlObject(raw.tstl));
         }
 
-        for (const [name, rawValue] of Object.entries(parsedConfigFile.raw.tstl)) {
+        for (const [name, rawValue] of Object.entries(raw.tstl)) {
             const option = optionDeclarations.find(option => option.name === name);
             if (!option) {
                 parsedConfigFile.errors.push(cliDiagnostics.unknownCompilerOption(name));

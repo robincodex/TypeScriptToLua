@@ -3,10 +3,6 @@ import { JsxEmit } from "./typescript";
 import * as diagnosticFactories from "./transpilation/diagnostics";
 import { Plugin } from "./transpilation/plugins";
 
-type OmitIndexSignature<T> = {
-    [K in keyof T as string extends K ? never : number extends K ? never : K]: T[K];
-};
-
 export interface TransformerImport {
     transform: string;
     import?: string;
@@ -49,7 +45,7 @@ export interface TypeScriptToLuaOptions {
     measurePerformance?: boolean;
 }
 
-export type CompilerOptions = OmitIndexSignature<ts.CompilerOptions> &
+export type CompilerOptions = Omit<ts.RawCompilerOptions, "plugins"> &
     TypeScriptToLuaOptions & {
         [option: string]: any;
     };

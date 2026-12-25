@@ -5,6 +5,7 @@
 import * as fs from "fs";
 import * as path from "path";
 import * as ts7 from "typescript/sync";
+import type { CompilerOptions } from "./CompilerOptions";
 import { TypeFlags } from "typescript/sync";
 import * as ast from "typescript/ast";
 import * as factoryModule from "typescript/ast/factory";
@@ -18,6 +19,7 @@ export * from "typescript/ast/factory";
 export * from "typescript/ast/is";
 export * from "typescript/ast/utils";
 export { SyntaxKind, AstScriptTarget as ScriptTarget };
+export type { CompilerOptions };
 
 // TypeScript 7 exposes compiler option enum types through declarations while
 // keeping the runtime values internal. Plugin loading still needs the stable
@@ -133,6 +135,7 @@ export const sys = {
     newLine: "\n",
     args: process.argv.slice(2),
     write: (s: string) => process.stdout.write(s),
+    writeOutputIsTTY: () => !!process.stdout.isTTY,
     readFile: (fileName: string) => {
         try {
             return fs.readFileSync(fileName, "utf8");
@@ -152,7 +155,9 @@ export const sys = {
         fs.readdirSync(directoryName).filter(name => fs.statSync(path.join(directoryName, name)).isDirectory()),
     resolvePath: path.resolve,
     createDirectory: (directoryName: string) => fs.mkdirSync(directoryName, { recursive: true }),
-    exit: (exitCode: number) => (process.exitCode = exitCode),
+    exit: (exitCode: number) => {
+        process.exitCode = exitCode;
+    },
 };
 export const ExitStatus = {
     Success: 0,
@@ -169,21 +174,43 @@ export function createSourceFile(
     return api.createSourceFile(fileName, sourceText, options).sourceFile;
 }
 
-export function createProgram(rootNames: readonly string[], options: any = {}, host?: any): any {
-    if (!Array.isArray(rootNames)) {
-        const request = rootNames as any;
-        return createProgram(request.rootNames ?? [], request.options ?? {}, request.host);
+function getNativeCompilerOptions(options: CompilerOptions): ts7.RawCompilerOptions {
+    return {
+        ...options,
+        plugins: options.plugins?.filter((plugin): plugin is ts7.PluginImport => !("transform" in plugin)),
+    };
+}
+
+interface ProgramRequest {
+    rootNames: readonly string[];
+    options: CompilerOptions;
+    host?: CompilerHost;
+    projectReferences?: readonly ts7.ProjectReference[];
+    configFileParsingDiagnostics?: readonly Diagnostic[];
+}
+
+export function createProgram(
+    rootNames: readonly string[] | ProgramRequest,
+    options: CompilerOptions = {},
+    host?: CompilerHost
+): Program {
+    if ("rootNames" in rootNames) {
+        const request = rootNames;
+        return createProgram(request.rootNames, request.options, {
+            ...request.host,
+            projectReferences: request.projectReferences ?? request.host?.projectReferences,
+        });
     }
-    const normalizedOptions = { ...options };
+    const normalizedOptions = getNativeCompilerOptions(options);
     if (options.configFilePath) {
         const configDirectory = path.dirname(path.resolve(options.configFilePath));
-        for (const name of ["outDir", "rootDir", "baseUrl"]) {
+        for (const name of ["outDir", "rootDir", "baseUrl"] as const) {
             if (typeof options[name] === "string" && !path.isAbsolute(options[name])) {
                 normalizedOptions[name] = path.resolve(configDirectory, options[name]);
             }
         }
     }
-    const program: any = api.createProgram(rootNames, normalizedOptions, host ? { ...host } : undefined);
+    const program = api.createProgram(rootNames, normalizedOptions, host);
     // The TypeScript 7 program keeps only native compiler options. Preserve
     // TypeScriptToLua's custom options for the transpiler and plugin pipeline.
     const customOptionNames = [
@@ -209,15 +236,12 @@ export function createProgram(rootNames: readonly string[], options: any = {}, h
         // facade as well.
         "plugins",
     ];
-    const nativeCompilerOptions = program.getCompilerOptions?.() ?? {};
-    const compilerOptions = { ...nativeCompilerOptions };
-    if (compilerOptions) {
-        for (const name of customOptionNames) {
-            if (options[name] !== undefined) compilerOptions[name] = options[name];
-        }
-        program.getCompilerOptions = () => compilerOptions;
+    const compilerOptions: CompilerOptions = { ...program.getCompilerOptions() };
+    for (const name of customOptionNames) {
+        if (options[name] !== undefined) compilerOptions[name] = options[name];
     }
-    const checker: any = program.project.checker;
+    // The synchronous Program exposes its checker through the owning project at runtime.
+    const checker = (program as unknown as { project: ts7.Project }).project.checker;
     const seen = new WeakMap<object, any>();
     const adapt = (value: any): any => {
         if (!value || typeof value !== "object") return value;
@@ -416,22 +440,23 @@ export function createProgram(rootNames: readonly string[], options: any = {}, h
             };
         },
     });
-    program.getTypeChecker ??= () => checkerProxy;
-    program.getSourceFiles ??= () =>
-        program
-            .getSourceFileNames()
-            .map((name: string) => program.getSourceFile(name))
-            .filter(Boolean);
-    program.getCommonSourceDirectory ??= () => {
-        const names = program.getRootFileNames();
-        return names.length ? path.dirname(names[0]) + path.sep : process.cwd() + path.sep;
-    };
-    program.getOptionsDiagnostics ??= () => [];
-    program.getGlobalDiagnostics ??= () => program.getGlobalDiagnostics?.() ?? [];
-    return program;
+    return Object.assign(program, {
+        getCompilerOptions: () => compilerOptions,
+        getTypeChecker: () => checkerProxy,
+        getSourceFiles: () =>
+            program
+                .getSourceFileNames()
+                .map(name => program.getSourceFile(name))
+                .filter(file => file !== undefined),
+        getCommonSourceDirectory: () => {
+            const names = program.getRootFileNames();
+            return names.length ? path.dirname(names[0]) + path.sep : process.cwd() + path.sep;
+        },
+        getOptionsDiagnostics: () => program.getProgramDiagnostics(),
+    });
 }
 
-export function getPreEmitDiagnostics(program: any): any[] {
+export function getPreEmitDiagnostics(program: Program): Diagnostic[] {
     return [
         ...(program.getOptionsDiagnostics?.() ?? []),
         ...(program.getGlobalDiagnostics?.() ?? []),
@@ -439,9 +464,9 @@ export function getPreEmitDiagnostics(program: any): any[] {
         ...(program.getSemanticDiagnostics?.() ?? []),
     ];
 }
-export const getConfigFileParsingDiagnostics = (parsed: any) => parsed.errors ?? [];
+export const getConfigFileParsingDiagnostics = (parsed: ParsedCommandLine) => parsed.errors;
 
-export function sortAndDeduplicateDiagnostics(diagnostics: readonly any[]): any[] {
+export function sortAndDeduplicateDiagnostics(diagnostics: readonly Diagnostic[]): Diagnostic[] {
     const seen = new Set<string>();
     return diagnostics.filter(diagnostic => {
         const key = `${diagnostic.file?.fileName ?? ""}:${diagnostic.start ?? ""}:${diagnostic.code}`;
@@ -451,57 +476,63 @@ export function sortAndDeduplicateDiagnostics(diagnostics: readonly any[]): any[
     });
 }
 
+function adaptCommandLine(parsed: ts7.ParsedCommandLine): ParsedCommandLine {
+    const raw = parsed.raw && typeof parsed.raw === "object" ? (parsed.raw as RawConfig) : undefined;
+    return { ...parsed, raw };
+}
+
 export function parseJsonSourceFileConfigFileContent(
-    config: any,
-    _system: any,
+    config: TsConfigSourceFile,
+    _system: System,
     configRootDir: string,
-    optionsToExtend?: any,
+    optionsToExtend?: CompilerOptions,
     configFileName?: string
-): any {
-    const sourceConfigFileName = configFileName ?? config?.fileName;
+): ParsedCommandLine {
+    const sourceConfigFileName = configFileName ?? config.fileName;
     const parseOptions = sourceConfigFileName
         ? { configFileName: path.resolve(sourceConfigFileName) }
         : { configDirectory: configRootDir };
-    const parsed = api.parseJsonConfigFileContent(config?.config ?? config, parseOptions);
-    parsed.options = { ...parsed.options, ...(optionsToExtend ?? {}), configFilePath: configFileName };
+    const parsed = adaptCommandLine(api.parseJsonConfigFileContent(config.config, parseOptions));
+    parsed.options = { ...parsed.options, ...optionsToExtend, configFilePath: configFileName };
     return parsed;
 }
 
 export function readJsonConfigFile(
     fileName: string,
     readFile: (fileName: string) => string | undefined = sys.readFile
-): any {
+): TsConfigSourceFile {
     const text = readFile(fileName);
     return text === undefined ? { config: {}, fileName } : { ...api.readConfigFile(fileName), fileName };
 }
 
 export function parseJsonConfigFileContent(
-    config: any,
-    options: any,
-    host?: any,
-    extendedOptions?: any,
+    config: unknown,
+    system: System,
+    configRootDir: string,
+    extendedOptions?: CompilerOptions,
     configFileName?: string
-): any {
+): ParsedCommandLine {
     return parseJsonSourceFileConfigFileContent(
-        config,
-        host ?? sys,
-        options.configDirectory ?? process.cwd(),
+        { config, fileName: configFileName ?? "" },
+        system,
+        configRootDir || process.cwd(),
         extendedOptions,
         configFileName
     );
 }
 
-export function parseConfigFileTextToJson(_fileName: string, jsonText: string): any {
-    return api.parseConfigFileTextToJson(_fileName, jsonText);
+export function parseConfigFileTextToJson(fileName: string, jsonText: string) {
+    return api.parseConfigFileTextToJson(fileName, jsonText);
 }
 
-export function parseCommandLine(commandLine: readonly string[]): any {
-    return api.parseCommandLine(commandLine);
+export function parseCommandLine(commandLine: readonly string[]): ParsedCommandLine {
+    return adaptCommandLine(api.parseCommandLine(commandLine));
 }
 
-export function transpileModule(input: string, options: ts7.TranspileOptions & ts7.RawCompilerOptions = {}) {
+type TranspileOptions = Omit<ts7.TranspileOptions, "compilerOptions"> & { compilerOptions?: CompilerOptions };
+export function transpileModule(input: string, options: TranspileOptions & CompilerOptions = {}) {
     return api.transpileModule(input, {
-        compilerOptions: options.compilerOptions ?? options,
+        compilerOptions: getNativeCompilerOptions(options.compilerOptions ?? options),
         fileName: options.fileName,
         reportDiagnostics: options.reportDiagnostics,
     });
@@ -634,7 +665,7 @@ export const isTypeParameterDeclaration = optionalGuard(guards.isTypeParameterDe
 export const nodeNextJsonConfigResolver = () => ({ resolvedModule: undefined });
 
 export type System = typeof sys;
-export type DiagnosticReporter = (diagnostic: any) => void;
+export type DiagnosticReporter = (diagnostic: Diagnostic) => void;
 
 export function findConfigFile(searchPath: string, fileExists = sys.fileExists): string | undefined {
     let current = path.resolve(searchPath);
@@ -687,7 +718,15 @@ function formatDiagnosticFileName(fileName: string, currentDirectory: string): s
     return relative && !relative.startsWith("..") ? relative.replace(/\\/g, "/") : fileName;
 }
 
-export const formatDiagnostics = (diagnostics: readonly any[], formatHost?: any) => {
+interface FormatHost {
+    getCurrentDirectory(): string;
+    getCanonicalFileName?(fileName: string): string;
+    getNewLine?(): string;
+}
+
+type FormattedDiagnostic = Omit<Diagnostic, "code"> & { code: number | "TL" };
+
+export const formatDiagnostics = (diagnostics: readonly FormattedDiagnostic[], formatHost?: FormatHost) => {
     const currentDirectory = formatHost?.getCurrentDirectory?.() ?? process.cwd();
     return diagnostics
         .map(diagnostic => {
@@ -717,16 +756,39 @@ export const formatDiagnostics = (diagnostics: readonly any[], formatHost?: any)
         .join("\n");
 };
 export const formatDiagnosticsWithColorAndContext = formatDiagnostics;
-export const createDiagnosticReporter = () => (diagnostic: any) => console.error(formatDiagnostics([diagnostic]));
+export const createDiagnosticReporter =
+    (system: System = sys, pretty = false) =>
+    (diagnostic: FormattedDiagnostic) => {
+        const format = pretty ? formatDiagnosticsWithColorAndContext : formatDiagnostics;
+        console.error(format([diagnostic], system));
+    };
 
-export type Program = any;
+export interface Program extends Omit<ts7.Program, "getCompilerOptions"> {
+    getCompilerOptions(): CompilerOptions;
+    getTypeChecker(): TypeChecker;
+    getSourceFiles(): ast.SourceFile[];
+    getCommonSourceDirectory(): string;
+    getOptionsDiagnostics(): readonly Diagnostic[];
+}
 export type TypeChecker = any;
 export type Type = any;
 export type Symbol = any;
-export type Diagnostic = any;
-export type CompilerOptions = any;
-export type CompilerHost = any;
-export type ModuleResolutionHost = any;
+// Native diagnostics use text and file offsets. TSTL diagnostics retain the source node.
+export interface Diagnostic extends Partial<ts7.Diagnostic> {
+    code: number;
+    category: number;
+    file?: ast.SourceFile;
+    start?: number;
+    length?: number;
+    messageText?: string;
+    message?: string;
+}
+
+export type CompilerHost = ts7.CreateProgramOptions;
+export type ModuleResolutionHost = Pick<
+    System,
+    "fileExists" | "readFile" | "directoryExists" | "getCurrentDirectory" | "getDirectories"
+>;
 export type WriteFileCallback = (
     fileName: string,
     data: string,
@@ -751,10 +813,19 @@ export interface CustomTransformers {
     afterDeclarations?: TransformerFactory[];
 }
 
-export type ParsedCommandLine = any;
-export type PluginImport = any;
-export type TsConfigSourceFile = any;
-export type ProjectReference = any;
+interface RawConfig {
+    [key: string]: unknown;
+    tstl?: Record<string, unknown>;
+}
+
+export interface ParsedCommandLine extends Omit<ts7.ParsedCommandLine, "options" | "raw" | "errors" | "fileNames"> {
+    options: CompilerOptions;
+    raw?: RawConfig;
+    fileNames: string[];
+    errors: Diagnostic[];
+}
+
+export type TsConfigSourceFile = ReturnType<typeof api.readConfigFile> & { fileName: string };
 
 export const astModule = ast;
 export const guardsModule = guards;
