@@ -9,7 +9,7 @@ import {
     BenchmarkKind,
 } from "./benchmark_types";
 import { runRuntimeBenchmark, compareRuntimeBenchmarks } from "./runtime_benchmark";
-import { json, loadBenchmarksFromDirectory, readFile } from "./util";
+import { json, loadBenchmarksFromDirectory, readFile, writeFile } from "./util";
 
 // CLI arguments
 // arg[0]: output path for benchmark data
@@ -21,12 +21,12 @@ function benchmark(): void {
     // Memory tests
 
     const memoryBenchmarks = loadBenchmarksFromDirectory("memory_benchmarks");
-    const memoryBenchmarkNewResults: MemoryBenchmarkResult[] = memoryBenchmarks.map(runMemoryBenchmark);
+    const memoryBenchmarkNewResults: MemoryBenchmarkResult[] = memoryBenchmarks.map(fn => runMemoryBenchmark(fn));
 
     // Run time tests
 
     const runtimeBenchmarks = loadBenchmarksFromDirectory("runtime_benchmarks");
-    const runtimeBenchmarkNewResults: RuntimeBenchmarkResult[] = runtimeBenchmarks.map(runRuntimeBenchmark);
+    const runtimeBenchmarkNewResults: RuntimeBenchmarkResult[] = runtimeBenchmarks.map(fn => runRuntimeBenchmark(fn));
 
     const newBenchmarkResults = [...memoryBenchmarkNewResults, ...runtimeBenchmarkNewResults];
 
@@ -44,7 +44,7 @@ function benchmark(): void {
 }
 benchmark();
 
-function sortByName({ benchmarkName: a }: BenchmarkResult, { benchmarkName: b }: BenchmarkResult): number {
+function sortByName(this: void, { benchmarkName: a }: BenchmarkResult, { benchmarkName: b }: BenchmarkResult): number {
     if (a < b) return -1;
     if (a > b) return 1;
     return 0;
@@ -54,13 +54,13 @@ function compareBenchmarks(
     oldResults: BenchmarkResult[],
     newResults: BenchmarkResult[]
 ): Record<BenchmarkKind, ComparisonInfo> {
-    const oldResultsMemory = oldResults.filter(isMemoryBenchmarkResult);
-    const newResultsMemory = newResults.filter(isMemoryBenchmarkResult);
+    const oldResultsMemory = oldResults.filter(result => isMemoryBenchmarkResult(result));
+    const newResultsMemory = newResults.filter(result => isMemoryBenchmarkResult(result));
 
     const memoryComparisonInfo = compareMemoryBenchmarks(oldResultsMemory, newResultsMemory);
 
-    const oldResultsRuntime = oldResults.filter(isRuntimeBenchmarkResult);
-    const newResultsRuntime = newResults.filter(isRuntimeBenchmarkResult);
+    const oldResultsRuntime = oldResults.filter(result => isRuntimeBenchmarkResult(result));
+    const newResultsRuntime = newResults.filter(result => isRuntimeBenchmarkResult(result));
 
     const runtimeComparisonInfo = compareRuntimeBenchmarks(oldResultsRuntime, newResultsRuntime);
 
@@ -88,18 +88,15 @@ function outputBenchmarkData(oldResults: BenchmarkResult[], newResults: Benchmar
         if (arg[1]) {
             // if baseline is provide output full comparison info
             const comparisonInfo = compareBenchmarks(oldResults, newResults);
-            const jsonDataFile = io.open(arg[0], "w+")[0]!;
-            jsonDataFile.write(json.encode({ old: oldResults, new: newResults, comparison: comparisonInfo }));
+            writeFile(arg[0], json.encode({ old: oldResults, new: newResults, comparison: comparisonInfo }));
         } else {
-            const jsonDataFile = io.open(arg[0], "w+")[0]!;
-            jsonDataFile.write(json.encode(newResults));
+            writeFile(arg[0], json.encode(newResults));
         }
     }
     if (arg[2]) {
         // Output to file as markdown if arg[2] is set, this is useful for local development
         // Compare results
         const comparisonInfo = compareBenchmarks(oldResults, newResults);
-        const markdownDataFile = io.open(arg[2], "w+")[0]!;
-        markdownDataFile.write(formatComparisonMarkdownFile(comparisonInfo));
+        writeFile(arg[2], formatComparisonMarkdownFile(comparisonInfo));
     }
 }

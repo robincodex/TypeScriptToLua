@@ -8,8 +8,8 @@ export function compareNumericBenchmarks<T extends BenchmarkResult>(
     newResults: T[],
     oldResults: T[],
     unit: string,
-    extractValue: (result: T) => number,
-    formatValue: (value: number) => string
+    extractValue: (this: void, result: T) => number,
+    formatValue: (this: void, value: number) => string
 ): string {
     let comparisonTable = makeMarkdownTableRow([
         "name",

@@ -24,18 +24,30 @@ export function readFile(path: string): string {
     }
 
     const fileContent = readAll(fileHandle);
-    fileHandle.close();
+    io.close(fileHandle);
 
     return fileContent;
 }
 
-export function readAll(file: LuaFile): string {
-    const content = file.read(_VERSION === "Lua 5.3" ? "a" : ("*a" as any));
+function readAll(file: LuaFile): string {
+    const previous = io.input();
+    io.input(file);
+    const content = io.read("*a");
+    io.input(previous);
 
     if (content) {
         return content as string;
     }
     throw Error(`Can't readAll for file ${file}`);
+}
+
+export function writeFile(path: string, content: string): void {
+    const previous = io.output();
+    const file = io.output(path);
+    const [written] = io.write(content);
+    io.output(previous);
+    const closed = io.close(file);
+    if (!written || !closed) throw new Error(`Can't write ${path}`);
 }
 
 export function readDir(dir: string): string[] {
@@ -47,20 +59,15 @@ export function readDir(dir: string): string[] {
 
     const findResult = readAll(findHandle);
 
-    if (!findHandle.close()) {
+    if (!io.close(findHandle)) {
         throw Error(`readDir popen failed for dir ${dir} see stdout for more information.`);
     }
 
-    let files = findResult.split("\n");
+    const files = findResult.split("\n").filter(f => f !== "");
     if (isWindows) {
-        // on windows we need to append the directory path
-        // on unix this is done by find automatically
-        files = files.map(f => `${dir}/${f}`);
-    } else {
-        // strip leading "./" on unix
-        files = files.map(f => (f.startsWith(".") && f[1] === "/" ? f.substr(2) : f));
+        return files.map(f => `${dir}/${f}`);
     }
-    return files.filter(p => p !== "");
+    return files.map(f => (f.startsWith("./") ? f.substr(2) : f));
 }
 
 export function loadBenchmarksFromDirectory(benchmarkDir: string): BenchmarkFunction[] {
