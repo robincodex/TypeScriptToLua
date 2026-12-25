@@ -3,6 +3,7 @@
     "compilerOptions": {
         "rootDir": "..",
         "types": ["node", "jest"],
+        "typeRoots": ["../node_modules/@types", "./types"],
         "module": "preserve",
         "lib": ["es2021"],
         "jsx": "preserve",
@@ -11,7 +12,17 @@
             "mypackage/*": ["./transpile/module-resolution/paths-base-tsconfig/packages/mypackage/src/*"],
             "myOtherPackage": ["./transpile/module-resolution/paths-simple/mypackage"],
             "myOtherPackage/*": ["./transpile/module-resolution/paths-simple/mypackage/*"],
-            "alias": ["./transpile/module-resolution/paths-vs-project-file/other/alias"]
+            "alias": ["./transpile/module-resolution/paths-vs-project-file/other/alias"],
+            "dependency1/d1otherfile": [
+                "./transpile/module-resolution/project-with-tstl-library-modules/dependency1-ts/d1otherfile"
+            ],
+            "dependency2/main": ["./transpile/module-resolution/project-with-tstl-library-modules/dependency2-ts/main"],
+            "dependency1/sub": [
+                "./transpile/module-resolution/project-with-tstl-library-has-exports-field/node_modules/dependency1/src"
+            ],
+            "dependency1/sub/*": [
+                "./transpile/module-resolution/project-with-tstl-library-has-exports-field/node_modules/dependency1/src/*"
+            ]
         }
     },
     "include": [".", "../src"],
