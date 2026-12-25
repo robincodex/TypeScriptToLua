@@ -48,7 +48,7 @@ jobs:
           cp -r dist LICENSE README.md package.json "$stage/"
           cd "$stage"
           npm pkg delete scripts devDependencies
-          npm pkg set name=@robincodex/typescript-to-lua version="$version" \
+          npm pkg set version="$version" \
             repository="$repo" homepage="$repo" bugs.url="$repo/issues"
           npm pkg set private=true --json
           filename=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP")
@@ -66,6 +66,7 @@ jobs:
           cd "$(mktemp -d)"
           echo '{"private":true}' > package.json
           npm install --ignore-scripts --no-audit --no-fund "$RUNNER_TEMP/$FILENAME" typescript@7.1.2
+          node -e "require('node:assert/strict').equal(require('@robincode/typescript-to-lua').version, process.env.VERSION)"
           test "$(node_modules/.bin/tstl --version)" = "Version $VERSION"
           echo '{"compilerOptions":{"outDir":"out"},"tstl":{"luaTarget":"JIT"}}' > tsconfig.json
           echo 'export const answer = [21].map(x => x << 1)[0];' > main.ts

@@ -32,11 +32,11 @@ Use TypeScript declaration files to describe existing LuaJIT APIs and work with 
 Use Node.js 26 to match CI. Download the `.tgz` asset from [GitHub Releases](https://github.com/robincodex/TypeScriptToLua/releases) and save it in your project. Replace `N` below with the run number in the downloaded filename.
 
 ```bash
-npm install -D typescript@7.1.2 ./robincodex-typescript-to-lua-1.37.6-robin.N.tgz
+npm install -D typescript@7.1.2 ./robincode-typescript-to-lua-1.37.6-robin.N.tgz
 npx tstl --version
 ```
 
-The tarball installs `@robincodex/typescript-to-lua` and the `tstl` command. You can also use the direct download URL in each release's installation instructions. The fork does not publish packages to the npm registry.
+The tarball installs `@robincode/typescript-to-lua` and the `tstl` command. You can also use the direct download URL in each release's installation instructions. The fork does not publish packages to the npm registry.
 
 ## Running CI and publishing a release
 
