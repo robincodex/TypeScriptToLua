@@ -26,7 +26,9 @@ export const transformNewExpression: FunctionVisitor<ts.NewExpression> = (node, 
             if (
                 node.arguments.length === 1 &&
                 (signatureText.includes("arrayLength") ||
-                    (signatureDeclaration?.parameters.length === 1 &&
+                    (signatureDeclaration &&
+                        ts.isSignatureDeclaration(signatureDeclaration) &&
+                        signatureDeclaration.parameters.length === 1 &&
                         signatureDeclaration.parameters[0].dotDotDotToken === undefined))
             ) {
                 context.diagnostics.push(unsupportedArrayWithLengthConstructor(node));

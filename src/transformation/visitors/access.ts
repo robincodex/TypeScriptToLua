@@ -151,6 +151,7 @@ export function transformPropertyAccessExpressionWithCapture(
         } else {
             // Check if we need to account for enum being exported int his file
             if (
+                type.symbol &&
                 isSymbolExported(context, type.symbol) &&
                 getSymbolExportScope(context, type.symbol) === node.expression.getSourceFile()
             ) {

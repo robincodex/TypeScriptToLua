@@ -79,7 +79,7 @@ export function getSymbolExportScope(
     // A symbol present in its parent export table is therefore also an export.
     const exportedDeclaration =
         getExportedSymbolDeclaration(symbol) ??
-        (symbol.parent?.exports?.get(symbol.name) === symbol ? symbol.getDeclarations()?.[0] : undefined);
+        (symbol.parent?.exports?.get(symbol.escapedName) === symbol ? symbol.getDeclarations()?.[0] : undefined);
     if (!exportedDeclaration) {
         return undefined;
     }
@@ -89,7 +89,7 @@ export function getSymbolExportScope(
         (n): n is ts.SourceFile | ts.ModuleDeclaration => ts.isSourceFile(n) || ts.isModuleDeclaration(n)
     );
     if (!scope && symbol.parent) {
-        const parentSourceFile = symbol.parent.getDeclarations()?.find(ts.isSourceFile);
+        const parentSourceFile = symbol.parent.getDeclarations().find(d => ts.isSourceFile(d));
         if (parentSourceFile) {
             scope = context.program
                 .getSourceFiles()

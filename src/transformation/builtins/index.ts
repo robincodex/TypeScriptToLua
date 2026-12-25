@@ -27,7 +27,7 @@ export function transformBuiltinPropertyAccessExpression(
     const ownerType = context.checker.getTypeAtLocation(node.expression);
 
     if (ts.isIdentifier(node.expression) && isStandardLibraryType(context, ownerType, undefined)) {
-        switch (ownerType.symbol.name) {
+        switch (ownerType.symbol?.name) {
             case "NumberConstructor":
                 return transformNumberProperty(context, node);
             case "Math":

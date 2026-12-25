@@ -48,7 +48,9 @@ export function transformFunctionPrototypeCall(
                 callSignatures.every(signature => {
                     const declaration = signature.getDeclaration?.();
                     if (!declaration) return true;
-                    const firstParameter = declaration.parameters?.[0];
+                    const firstParameter = ts.isSignatureDeclaration(declaration)
+                        ? declaration.parameters[0]
+                        : undefined;
                     if (firstParameter && ts.isIdentifier(firstParameter.name)) {
                         if (ts.identifierToKeywordKind(firstParameter.name) === ts.SyntaxKind.ThisKeyword) {
                             return firstParameter.type?.kind === ts.SyntaxKind.VoidKeyword;

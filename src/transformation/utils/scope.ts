@@ -134,6 +134,7 @@ export function hasReferencedUndefinedLocalFunction(context: TransformationConte
         if (
             !scope.functionDefinitions?.has(symbolId) &&
             type.getCallSignatures().length > 0 &&
+            type.symbol &&
             isHoistableFunctionDeclaredInScope(type.symbol, scope.node)
         ) {
             return true;

@@ -16,7 +16,7 @@ export function tryTransformBuiltinGlobalCall(
         return transformArguments(context, node.arguments, signature);
     }
 
-    const name = expressionType.symbol.name;
+    const name = expressionType.symbol?.name;
     switch (name) {
         case "SymbolConstructor":
             return transformLuaLibFunction(context, LuaLibFeature.Symbol, node, ...getParameters());

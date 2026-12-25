@@ -154,7 +154,8 @@ export function transformOptionalChainWithCapture(
     if (rightContextualCall) {
         const originalCall = chain.find(ts.isCallExpression);
         const declaration = originalCall && context.checker.getResolvedSignature(originalCall)?.getDeclaration?.();
-        const firstParameter = declaration?.parameters?.[0];
+        const firstParameter =
+            declaration && ts.isSignatureDeclaration(declaration) ? declaration.parameters[0] : undefined;
         const declarationText = declaration?.getText?.() ?? "";
         const sourceCall = originalCall && ts.getOriginalNode(originalCall);
         const originalCallExpression = ts.isCallExpression(sourceCall)

@@ -409,7 +409,7 @@ export function createProgram(
             if (property === "getElementTypeOfArrayType") {
                 return (type: any) => {
                     const args = typeof target.getTypeArguments === "function" ? target.getTypeArguments(type) : [];
-                    return args?.[0];
+                    return adapt(args?.[0]);
                 };
             }
             const value = Reflect.get(target, property, receiver);
@@ -442,7 +442,8 @@ export function createProgram(
     });
     return Object.assign(program, {
         getCompilerOptions: () => compilerOptions,
-        getTypeChecker: () => checkerProxy,
+        // Proxies resolve handles and adapt nested checker results on access.
+        getTypeChecker: () => checkerProxy as unknown as TypeChecker,
         getSourceFiles: () =>
             program
                 .getSourceFileNames()
@@ -770,9 +771,77 @@ export interface Program extends Omit<ts7.Program, "getCompilerOptions"> {
     getCommonSourceDirectory(): string;
     getOptionsDiagnostics(): readonly Diagnostic[];
 }
-export type TypeChecker = any;
-export type Type = any;
-export type Symbol = any;
+// Checker methods keep the native TS7 signatures, but values crossing the
+// proxy boundary are adapted recursively, including each item in a result list.
+type Adapted<T> = T extends ts7.Type
+    ? Type
+    : T extends ts7.Symbol
+    ? Symbol
+    : T extends ts7.Signature
+    ? Signature
+    : T extends readonly (infer Item)[]
+    ? readonly Adapted<Item>[]
+    : T;
+
+type AdaptedCall<Args extends unknown[], Result> = (
+    ...args: { [I in keyof Args]: Adapted<Args[I]> }
+) => Adapted<Result>;
+
+// TS7 provides both single-node and batch overloads for several checker queries.
+type AdaptedMethods<T> = {
+    [K in keyof T]: T[K] extends {
+        (...args: infer A): infer R;
+        (...args: infer B): infer S;
+    }
+        ? AdaptedCall<A, R> & AdaptedCall<B, S>
+        : T[K];
+};
+
+export interface TypeChecker extends AdaptedMethods<ts7.Checker> {
+    getElementTypeOfArrayType(type: Type): Type | undefined;
+}
+
+export interface Type extends AdaptedMethods<ts7.Type> {
+    readonly symbol?: Symbol;
+    readonly aliasSymbol?: Symbol;
+    readonly types: readonly Type[];
+    readonly typeArguments: readonly Type[];
+    isUnion(): boolean;
+    isIntersection(): boolean;
+    isUnionOrIntersection(): boolean;
+    isTypeParameter(): this is Type & { getConstraint(): Type | undefined };
+    isLiteral(): boolean;
+    isStringLiteral(): this is Type & { readonly value: string };
+    isNumberLiteral(): this is Type & { readonly value: number };
+    isBooleanLiteral(): boolean;
+}
+
+type SymbolTable = ReadonlyMap<ts7.Symbol["escapedName"], Symbol>;
+type JsDocTags = ReturnType<ts7.Symbol["getJsDocTags"]>;
+
+export interface Symbol extends Pick<ts7.Symbol, "id" | "name" | "flags" | "escapedName"> {
+    readonly parent?: Symbol;
+    readonly members?: SymbolTable;
+    readonly exports?: SymbolTable;
+    readonly valueDeclaration?: ast.Declaration;
+    readonly declarations: readonly ast.Declaration[];
+    getName(): string;
+    getFlags(): ts7.SymbolFlags;
+    getDeclarations(): readonly ast.Declaration[];
+    getValueDeclaration(): ast.Declaration | undefined;
+    getJsDocTags(checker?: TypeChecker): JsDocTags;
+    getDocumentationComment(checker?: TypeChecker): string;
+}
+
+export interface Signature
+    extends AdaptedMethods<Omit<ts7.Signature, "parameters" | "declaration" | "typeParameters">> {
+    readonly parameters: readonly Symbol[];
+    readonly typeParameters: readonly Type[];
+    readonly declaration?: ast.Declaration;
+    getDeclaration(): ast.Declaration | undefined;
+    getJsDocTags(): JsDocTags;
+}
+
 // Native diagnostics use text and file offsets. TSTL diagnostics retain the source node.
 export interface Diagnostic extends Partial<ts7.Diagnostic> {
     code: number;

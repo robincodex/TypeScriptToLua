@@ -51,19 +51,12 @@ export function validateAssignment(
         (checker.isTupleType(fromType) || checker.isArrayType(fromType))
     ) {
         // Recurse into arrays/tuples
-        const fromTypeArguments =
-            ((fromType as ts.TypeReference).typeArguments?.length
-                ? (fromType as ts.TypeReference).typeArguments
-                : context.checker.getTypeArguments?.(fromType as ts.TypeReference)) ?? [];
-        const toTypeArguments =
-            ((toType as ts.TypeReference).typeArguments?.length
-                ? (toType as ts.TypeReference).typeArguments
-                : context.checker.getTypeArguments?.(toType as ts.TypeReference)) ?? [];
-
-        if (fromTypeArguments === undefined || toTypeArguments === undefined) {
-            return;
-        }
-
+        const fromTypeArguments = fromType.typeArguments.length
+            ? fromType.typeArguments
+            : checker.getTypeArguments(fromType) ?? [];
+        const toTypeArguments = toType.typeArguments.length
+            ? toType.typeArguments
+            : checker.getTypeArguments(toType) ?? [];
         const count = Math.min(fromTypeArguments.length, toTypeArguments.length);
         for (let i = 0; i < count; ++i) {
             validateAssignment(context, node, fromTypeArguments[i], toTypeArguments[i], toName);

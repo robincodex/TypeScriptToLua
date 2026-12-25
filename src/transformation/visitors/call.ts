@@ -27,19 +27,18 @@ export function validateArguments(
     }
     for (const [index, param] of params.entries()) {
         const signatureParameter = signature.parameters[index];
-        if (signatureParameter.valueDeclaration !== undefined) {
-            const signatureType = context.checker.getTypeAtLocation(signatureParameter.valueDeclaration);
+        const declaration = signatureParameter.valueDeclaration;
+        if (declaration) {
+            const signatureType = context.checker.getTypeAtLocation(declaration);
             const paramType = context.checker.getTypeAtLocation(param);
-            const parameterTypeNode = signatureParameter.valueDeclaration.type;
+            const parameterTypeNode = ts.isParameter(declaration) ? declaration.type : undefined;
             if (parameterTypeNode && ts.isIndexedAccessTypeNode(parameterTypeNode)) {
                 const objectType = context.checker.getTypeFromTypeNode(parameterTypeNode.objectType);
                 const candidateTypes = [
                     context.checker.getIndexTypeOfType(objectType, ts.IndexKind.String),
                     ...objectType
                         .getProperties()
-                        .map(property =>
-                            context.checker.getTypeOfSymbolAtLocation(property, signatureParameter.valueDeclaration!)
-                        ),
+                        .map(property => context.checker.getTypeOfSymbolAtLocation(property, declaration)),
                 ].filter((type): type is ts.Type => type !== undefined);
                 const contexts = candidateTypes
                     .map(type => getFunctionContextType(context, type))

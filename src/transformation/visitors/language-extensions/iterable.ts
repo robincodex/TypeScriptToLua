@@ -9,7 +9,6 @@ import {
 } from "../../utils/diagnostics";
 import { cast } from "../../../utils";
 import { isMultiReturnType } from "./multi";
-import { asTypeArray } from "../../utils/typescript/types";
 import { LuaLibFeature, transformLuaLibFunction } from "../../utils/lualib";
 
 function transformForOfMultiIterableStatement(
@@ -65,11 +64,11 @@ export function transformForOfIterableStatement(
     block: lua.Block
 ): lua.Statement {
     const iteratedExpressionType = context.checker.getTypeAtLocation(statement.expression);
-    const iterableType =
-        iteratedExpressionType.isIntersection() &&
-        asTypeArray(iteratedExpressionType.types).find(t => t.symbol?.escapedName === "Iterable");
-    const iterableTypeArguments = (iterableType as ts.TypeReference)?.typeArguments;
-    const luaIterableReturnType = asTypeArray(iteratedExpressionType.types ?? [])
+    const iterableType = iteratedExpressionType.isIntersection()
+        ? iteratedExpressionType.types.find(t => t.symbol?.escapedName === "Iterable")
+        : undefined;
+    const iterableTypeArguments = iterableType?.typeArguments;
+    const luaIterableReturnType = iteratedExpressionType.types
         .find(t => t.symbol?.escapedName === "__type" && (t.getCallSignatures?.().length ?? 0) > 0)
         ?.getCallSignatures?.()[0]
         ?.getReturnType?.();

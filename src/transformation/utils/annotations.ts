@@ -23,9 +23,7 @@ function collectAnnotations(source: ts.Symbol | ts.Signature, annotationsMap: An
     for (const tag of tags) {
         const tagName = annotationValues.get(tag.name.toLowerCase());
         if (!tagName) continue;
-        const rawText =
-            typeof tag.text === "string" ? tag.text : tag.text?.map((part: { text: string }) => part.text).join("");
-        const normalizedText = rawText?.replace(/\s*\*+\/?\s*$/, "").trim();
+        const normalizedText = tag.text?.replace(/\s*\*+\/?\s*$/, "").trim();
         const annotation: Annotation = {
             kind: tag.name as AnnotationKind,
             args: normalizedText ? normalizedText.split(/\s+/) : [],

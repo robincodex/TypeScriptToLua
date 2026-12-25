@@ -287,14 +287,7 @@ function getJSDocCommentFromTSNode(
     const jsDocTagsTextLines = jsDocTagInfoArray.map(jsDocTagInfo => {
         let text = "@" + jsDocTagInfo.name;
         if (jsDocTagInfo.text !== undefined) {
-            const tagDescriptionTextArray =
-                typeof jsDocTagInfo.text === "string"
-                    ? [jsDocTagInfo.text.trim()]
-                    : jsDocTagInfo.text
-                          .filter(symbolDisplayPart => symbolDisplayPart.text.trim() !== "")
-                          .map(symbolDisplayPart => symbolDisplayPart.text.trim());
-            const tagDescriptionText = tagDescriptionTextArray.join(" ");
-            text += " " + tagDescriptionText;
+            text += " " + jsDocTagInfo.text.trim();
         }
         return text;
     });
