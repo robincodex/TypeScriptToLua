@@ -107,15 +107,10 @@ test("Hoisting with synthetic source file node", () => {
         .setCustomTransformers({
             before: [
                 () => sourceFile =>
-                    ts.factory.updateSourceFile(
-                        sourceFile,
-                        [ts.factory.createNotEmittedStatement(undefined!), ...sourceFile.statements],
-                        sourceFile.isDeclarationFile,
-                        sourceFile.referencedFiles,
-                        sourceFile.typeReferenceDirectives,
-                        sourceFile.hasNoDefaultLib,
-                        sourceFile.libReferenceDirectives
-                    ),
+                    ts.factory.updateSourceFile(sourceFile, [
+                        ts.factory.createNotEmittedStatement(),
+                        ...sourceFile.statements,
+                    ]),
             ],
         })
         .expectToMatchJsResult();

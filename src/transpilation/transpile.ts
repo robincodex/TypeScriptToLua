@@ -82,10 +82,10 @@ export function getProgramTranspileResult(
     const printer = createPrinter(plugins.map(p => p.printer).filter(isNonNull));
 
     const customTransformerSet = getTransformers(program, diagnostics, customTransformers);
-    const transformerContext = {
+    const transformerContext: ts.TransformationContext = {
         factory: ts.factory,
         getCompilerOptions: () => program.getCompilerOptions(),
-    } as ts.TransformationContext;
+    };
     const transformers = (customTransformerSet.before ?? []).map(factory => factory(transformerContext));
 
     const processSourceFile = (sourceFile: ts.SourceFile) => {

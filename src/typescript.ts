@@ -499,7 +499,7 @@ export function parseCommandLine(commandLine: readonly string[]): any {
     return api.parseCommandLine(commandLine);
 }
 
-export function transpileModule(input: string, options: any = {}): any {
+export function transpileModule(input: string, options: ts7.TranspileOptions & ts7.RawCompilerOptions = {}) {
     return api.transpileModule(input, {
         compilerOptions: options.compilerOptions ?? options,
         fileName: options.fileName,
@@ -727,12 +727,30 @@ export type Diagnostic = any;
 export type CompilerOptions = any;
 export type CompilerHost = any;
 export type ModuleResolutionHost = any;
-export type WriteFileCallback = any;
-export type CustomTransformers = any;
-export type TransformerFactory<T = any> = any;
-export type Transformer<T = any> = any;
-export type TransformationContext = any;
-export type Visitor = any;
+export type WriteFileCallback = (
+    fileName: string,
+    data: string,
+    writeByteOrderMark: boolean,
+    onError?: (message: string) => void,
+    sourceFiles?: readonly ast.SourceFile[]
+) => void;
+
+export interface TransformationContext {
+    factory: typeof factory;
+    getCompilerOptions(): CompilerOptions;
+}
+
+export type Transformer<T extends ast.Node = ast.SourceFile> = (node: T) => T;
+export type TransformerFactory<T extends ast.Node = ast.SourceFile> = (
+    context: TransformationContext
+) => Transformer<T>;
+
+export interface CustomTransformers {
+    before?: TransformerFactory[];
+    after?: TransformerFactory[];
+    afterDeclarations?: TransformerFactory[];
+}
+
 export type ParsedCommandLine = any;
 export type PluginImport = any;
 export type TsConfigSourceFile = any;

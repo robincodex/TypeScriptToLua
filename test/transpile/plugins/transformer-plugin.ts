@@ -8,8 +8,8 @@ const replaceNode = (node: ts.Node) => {
         return ts.factory.createReturnStatement(ts.factory.createTrue());
     }
 };
-const createTransformer = () => (context: ts.TransformationContext) => {
-    const visit = (node: ts.Node): ts.Node => replaceNode(node) ?? ts.visitEachChild(node, visit, context);
-    return (file: ts.SourceFile) => ts.visitNode(file, visit);
+const createTransformer = (): ts.TransformerFactory => () => {
+    const visit = (node: ts.Node): ts.Node => replaceNode(node) ?? ts.visitEachChild(node, visit);
+    return file => ts.visitNode(file, visit, ts.isSourceFile);
 };
 exports.default = createTransformer;
