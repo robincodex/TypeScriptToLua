@@ -22,7 +22,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     outputs:
-      tag: ${{ steps.pack.outputs.tag }}
+      version: ${{ steps.pack.outputs.version }}
       filename: ${{ steps.pack.outputs.filename }}
       sha256: ${{ steps.smoke.outputs.sha256 }}
     steps:
@@ -38,9 +38,7 @@ jobs:
       - name: Pack the robin build
         id: pack
         run: |
-          base=$(node -p "require('./package.json').version")
-          version="$base-robin.$GITHUB_RUN_NUMBER"
-          tag="robin-v$base-$GITHUB_RUN_NUMBER"
+          version=$(node -p "require('./package.json').version")
           repo="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY"
 
           # Only change the manifest in this runner's staging directory.
@@ -48,13 +46,11 @@ jobs:
           cp -r dist LICENSE README.md package.json "$stage/"
           cd "$stage"
           npm pkg delete scripts devDependencies
-          npm pkg set version="$version" \
-            repository="$repo" homepage="$repo" bugs.url="$repo/issues"
+          npm pkg set repository="$repo" homepage="$repo" bugs.url="$repo/issues"
           npm pkg set private=true --json
           filename=$(npm pack --silent --ignore-scripts --pack-destination "$RUNNER_TEMP")
           echo "filename=$filename" >> "$GITHUB_OUTPUT"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Install the tarball and execute compiled Lua
         id: smoke
         env:
@@ -102,14 +98,14 @@ jobs:
       - name: Publish GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
-          TAG: ${{ needs.package.outputs.tag }}
+          TAG: ${{ needs.package.outputs.version }}
           FILENAME: ${{ needs.package.outputs.filename }}
           SHA256: ${{ needs.package.outputs.sha256 }}
         run: |
           printf '%s  %s\n' "$SHA256" "$FILENAME" | sha256sum --check --strict
           refs=$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/$TAG" --jq '.[].ref')
           if grep -Fxq "refs/tags/$TAG" <<< "$refs"; then
-            echo "::error::Tag $TAG already exists. Start a new run for a new version."
+            echo "::error::Tag $TAG already exists. Bump the revision in package.json and package-lock.json before publishing again."
             exit 1
           fi
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/$TAG/$FILENAME"

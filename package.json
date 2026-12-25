@@ -1,7 +1,7 @@
 {
     "name": "@robincode/typescript-to-lua",
     "type": "commonjs",
-    "version": "1.37.6",
+    "version": "1.37.6-v1",
     "description": "A generic TypeScript to Lua transpiler. Write your code in TypeScript and publish Lua!",
     "repository": "https://github.com/TypeScriptToLua/TypeScriptToLua",
     "homepage": "https://typescripttolua.github.io/",
@@ -33,8 +33,7 @@
         "lint:eslint": "eslint eslint.config.mjs jest.config.js jest-ts7-transformer.cjs",
         "fix:prettier": "prettier --write .",
         "check:language-extensions": "tsc --strict --ignoreConfig language-extensions/index.d.ts",
-        "preversion": "npm run build && npm test",
-        "postversion": "git push && git push --tags"
+        "preversion": "npm run build && npm test"
     },
     "bin": {
         "tstl": "dist/tstl.js"
