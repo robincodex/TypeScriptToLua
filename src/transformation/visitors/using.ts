@@ -3,6 +3,7 @@ import * as lua from "../../LuaAST";
 import { TransformationContext } from "../context";
 import { LuaLibFeature, transformLuaLibFunction } from "../utils/lualib";
 import { performHoisting, ScopeType } from "../utils/scope";
+import { transformIdentifier } from "./identifier";
 import { wrapInAsyncAwaiter } from "./async-await";
 
 function isUsingDeclarationList(node: ts.Node): node is ts.VariableStatement {
@@ -30,7 +31,7 @@ function transformUsingCallback(
     );
     parameterDeclarations.unshift(createThisVoidParameter());
 
-    const callbackBody = ts.factory.createBlock(followingStatements as ts.Statement[]);
+    const callbackBody = ts.factory.createBlock(followingStatements);
     const callbackModifiers = isAwaitUsing ? [ts.factory.createToken(ts.SyntaxKind.AsyncKeyword)] : undefined;
     const callbackNode = ts.factory.createFunctionExpression(
         callbackModifiers,
@@ -48,18 +49,16 @@ function transformUsingCallback(
         (statement as any).__tstlUsingCallbackAsync = isAwaitUsing;
     }
 
-    const [parameters] = [
-        parameterDeclarations
-            .slice(1)
-            .map(parameter =>
-                ts.isIdentifier(parameter.name)
-                    ? context.transformExpression(parameter.name)
-                    : lua.createIdentifier(parameter.name.getText(), parameter.name)
-            ),
-    ];
+    const parameters = parameterDeclarations
+        .slice(1)
+        .map(parameter =>
+            ts.isIdentifier(parameter.name)
+                ? transformIdentifier(context, parameter.name)
+                : lua.createIdentifier(parameter.name.getText(), parameter.name)
+        );
     context.pushScope(ScopeType.Function, callbackNode);
     const nestedUsingStatements = transformUsingStatementList(context, followingStatements, true);
-    let bodyStatements =
+    const bodyStatements =
         nestedUsingStatements ?? performHoisting(context, context.transformStatements(followingStatements));
     context.popScope();
     const callbackStatements = isAwaitUsing

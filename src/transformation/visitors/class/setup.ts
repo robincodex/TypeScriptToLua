@@ -14,7 +14,7 @@ import { getExtendedNode, getExtendsClause } from "./utils";
 
 export function createClassSetup(
     context: TransformationContext,
-    statement: ts.ClassLikeDeclarationBase,
+    statement: ts.ClassLikeDeclaration,
     className: lua.Identifier,
     localClassName: lua.Identifier,
     extendsType?: ts.Type
@@ -80,7 +80,7 @@ export function createClassSetup(
 }
 
 export function getReflectionClassName(
-    declaration: ts.ClassLikeDeclarationBase,
+    declaration: ts.ClassLikeDeclaration,
     className: lua.Identifier
 ): lua.Expression {
     if (declaration.name) {

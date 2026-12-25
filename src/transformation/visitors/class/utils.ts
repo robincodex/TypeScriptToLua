@@ -1,29 +1,27 @@
 import * as ts from "../../../typescript";
 import { TransformationContext } from "../../context";
 
-export function isPrivateNode(node: ts.HasModifiers): boolean {
+export function isPrivateNode(node: ts.ModifiersBase): boolean {
     return node.modifiers?.some(m => m.kind === ts.SyntaxKind.PrivateKeyword) === true;
 }
 
-export function isStaticNode(node: ts.HasModifiers): boolean {
+export function isStaticNode(node: ts.ModifiersBase): boolean {
     return node.modifiers?.some(m => m.kind === ts.SyntaxKind.StaticKeyword) === true;
 }
 
-export function getExtendsClause(node: ts.ClassLikeDeclarationBase): ts.HeritageClause | undefined {
+export function getExtendsClause(node: ts.ClassLikeDeclaration): ts.HeritageClause | undefined {
     return node.heritageClauses?.find(clause => clause.token === ts.SyntaxKind.ExtendsKeyword);
 }
 
-export function getExtendedNode(node: ts.ClassLikeDeclarationBase): ts.ExpressionWithTypeArguments | undefined {
+export function getExtendedNode(node: ts.ClassLikeDeclaration): ts.ExpressionWithTypeArguments | undefined {
     const extendsClause = getExtendsClause(node);
     if (!extendsClause) return;
 
-    return extendsClause.types[0];
+    const base = extendsClause.types[0];
+    return base && ts.isExpressionWithTypeArguments(base) ? base : undefined;
 }
 
-export function getExtendedType(
-    context: TransformationContext,
-    node: ts.ClassLikeDeclarationBase
-): ts.Type | undefined {
+export function getExtendedType(context: TransformationContext, node: ts.ClassLikeDeclaration): ts.Type | undefined {
     const extendedNode = getExtendedNode(node);
     return extendedNode && context.checker.getTypeAtLocation(extendedNode);
 }

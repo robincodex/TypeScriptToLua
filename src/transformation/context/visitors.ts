@@ -20,9 +20,9 @@ interface NodesBySyntaxKind {
     [ts.SyntaxKind.TypeParameter]: ts.TypeParameterDeclaration;
     [ts.SyntaxKind.Parameter]: ts.ParameterDeclaration;
     [ts.SyntaxKind.Decorator]: ts.Decorator;
-    [ts.SyntaxKind.PropertySignature]: ts.PropertySignature;
+    [ts.SyntaxKind.PropertySignature]: ts.PropertySignatureDeclaration;
     [ts.SyntaxKind.PropertyDeclaration]: ts.PropertyDeclaration;
-    [ts.SyntaxKind.MethodSignature]: ts.MethodSignature;
+    [ts.SyntaxKind.MethodSignature]: ts.MethodSignatureDeclaration;
     [ts.SyntaxKind.MethodDeclaration]: ts.MethodDeclaration;
     [ts.SyntaxKind.Constructor]: ts.ConstructorDeclaration;
     [ts.SyntaxKind.GetAccessor]: ts.GetAccessorDeclaration;

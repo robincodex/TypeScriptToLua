@@ -91,7 +91,7 @@ export function transformFunctionProperty(
 
 function getStaticFunctionLength(context: TransformationContext, expression: ts.Expression): number | undefined {
     const visited = new Set<ts.Symbol>();
-    const countParameters = (declaration: ts.FunctionLikeDeclaration): number => {
+    const countParameters = (declaration: ts.SignatureDeclaration): number => {
         const parameters = declaration.parameters?.filter(
             parameter =>
                 !(
@@ -113,13 +113,13 @@ function getStaticFunctionLength(context: TransformationContext, expression: ts.
         return firstRest >= 0 ? firstRest : parts.length;
     };
     const resolve = (node: ts.Expression): number | undefined => {
-        if (ts.isFunctionLike(node)) return countParameters(node);
+        if (ts.isSignatureDeclaration(node)) return countParameters(node);
         if (!ts.isIdentifier(node)) return undefined;
         const symbol = context.checker.getSymbolAtLocation(node);
         if (!symbol || visited.has(symbol)) return undefined;
         visited.add(symbol);
         for (const declaration of symbol.getDeclarations?.() ?? []) {
-            if (ts.isFunctionLike(declaration)) return countParameters(declaration);
+            if (ts.isSignatureDeclaration(declaration)) return countParameters(declaration);
             if (ts.isVariableDeclaration(declaration) && declaration.initializer) {
                 const result = resolve(declaration.initializer);
                 if (result !== undefined) return result;

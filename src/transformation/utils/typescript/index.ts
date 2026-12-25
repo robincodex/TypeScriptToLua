@@ -15,7 +15,7 @@ export function hasExportEquals(sourceFile: ts.SourceFile): boolean {
  * Search up until finding a node satisfying the callback
  */
 export function findFirstNodeAbove<T extends ts.Node>(node: ts.Node, callback: (n: ts.Node) => n is T): T | undefined {
-    // Synthetic nodes (created by pre-transformers like usingTransformer) may have an unset .parent.
+    // Synthetic nodes may have an unset .parent.
     // Fall back to ts.getOriginalNode so we can still walk the source-parsed parent chain.
     let current = ts.getOriginalNode(node);
     while (current.parent) {

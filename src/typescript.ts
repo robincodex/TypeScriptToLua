@@ -39,17 +39,30 @@ export const ModuleKind = {
 
 const api = new ts7.API();
 
+// Accept the shorter visitor calls as well as TS7's full factory signatures.
+type ConstructorArgs = [
+    modifiers: readonly ast.ModifierLike[] | undefined,
+    parameters: readonly ast.ParameterDeclaration[],
+    body: ast.FunctionBody | undefined
+];
+
+function isShortConstructor(
+    args: ConstructorArgs | Parameters<typeof factoryModule.createConstructorDeclaration>
+): args is ConstructorArgs {
+    return args.length === 3 && !Array.isArray(args[2]);
+}
+
 export const factory = {
     ...factoryModule,
-    createParameterDeclaration: (...args: any[]) =>
-        args.length === 3
-            ? factoryModule.createParameterDeclaration(args[0], args[1], args[2], undefined, undefined, undefined)
-            : factoryModule.createParameterDeclaration(...args),
-    createConstructorDeclaration: (...args: any[]) =>
-        args.length === 3
+    createConstructorDeclaration: (
+        ...args: ConstructorArgs | Parameters<typeof factoryModule.createConstructorDeclaration>
+    ) =>
+        isShortConstructor(args)
             ? factoryModule.createConstructorDeclaration(args[0], undefined, args[1], undefined, args[2])
             : factoryModule.createConstructorDeclaration(...args),
-    createPropertyAssignment: (...args: any[]) =>
+    createPropertyAssignment: (
+        ...args: [ast.PropertyName | string, ast.Expression] | Parameters<typeof factoryModule.createPropertyAssignment>
+    ) =>
         args.length === 2
             ? factoryModule.createPropertyAssignment(
                   undefined,
@@ -59,45 +72,62 @@ export const factory = {
                   args[1]
               )
             : factoryModule.createPropertyAssignment(...args),
-    createCallExpression: (...args: any[]) =>
+    createCallExpression: (
+        ...args:
+            | [ast.Expression, readonly ast.TypeNode[] | undefined, readonly ast.Expression[]]
+            | Parameters<typeof factoryModule.createCallExpression>
+    ) =>
         args.length === 3
-            ? factoryModule.createCallExpression(args[0], undefined, args[1], args[2], undefined)
+            ? factoryModule.createCallExpression(args[0], undefined, args[1], args[2], ast.NodeFlags.None)
             : factoryModule.createCallExpression(...args),
-    createPropertyAccessExpression: (...args: any[]) =>
+    createPropertyAccessExpression: (
+        ...args: [ast.Expression, ast.MemberName] | Parameters<typeof factoryModule.createPropertyAccessExpression>
+    ) =>
         args.length === 2
-            ? factoryModule.createPropertyAccessExpression(args[0], undefined, args[1], undefined)
+            ? factoryModule.createPropertyAccessExpression(args[0], undefined, args[1], ast.NodeFlags.None)
             : factoryModule.createPropertyAccessExpression(...args),
-    createElementAccessExpression: (...args: any[]) =>
+    createElementAccessExpression: (
+        ...args: [ast.Expression, ast.Expression] | Parameters<typeof factoryModule.createElementAccessExpression>
+    ) =>
         args.length === 2
-            ? factoryModule.createElementAccessExpression(args[0], undefined, args[1], undefined)
+            ? factoryModule.createElementAccessExpression(args[0], undefined, args[1], ast.NodeFlags.None)
             : factoryModule.createElementAccessExpression(...args),
-    updateCallExpression: (...args: any[]) =>
+    updateCallExpression: (
+        ...args:
+            | [ast.CallExpression, ast.Expression, readonly ast.TypeNode[] | undefined, readonly ast.Expression[]]
+            | Parameters<typeof factoryModule.updateCallExpression>
+    ) =>
         args.length === 4
             ? factoryModule.updateCallExpression(args[0], args[1], undefined, args[2], args[3])
             : factoryModule.updateCallExpression(...args),
-    updatePropertyAccessExpression: (...args: any[]) =>
+    updatePropertyAccessExpression: (
+        ...args:
+            | [ast.PropertyAccessExpression, ast.Expression, ast.MemberName]
+            | Parameters<typeof factoryModule.updatePropertyAccessExpression>
+    ) =>
         args.length === 3
             ? factoryModule.updatePropertyAccessExpression(args[0], args[1], undefined, args[2])
             : factoryModule.updatePropertyAccessExpression(...args),
-    updateElementAccessExpression: (...args: any[]) =>
+    updateElementAccessExpression: (
+        ...args:
+            | [ast.ElementAccessExpression, ast.Expression, ast.Expression]
+            | Parameters<typeof factoryModule.updateElementAccessExpression>
+    ) =>
         args.length === 3
             ? factoryModule.updateElementAccessExpression(args[0], args[1], undefined, args[2])
             : factoryModule.updateElementAccessExpression(...args),
-    updateSourceFile: (...args: any[]) =>
-        args.length === 2
-            ? factoryModule.updateSourceFile(args[0], args[1], args[0].endOfFileToken)
-            : factoryModule.updateSourceFile(...args),
-    createNull: () => factoryModule.createToken(SyntaxKind.NullKeyword),
-    createTrue: () => factoryModule.createToken(SyntaxKind.TrueKeyword),
-    createFalse: () => factoryModule.createToken(SyntaxKind.FalseKeyword),
-    createThis: () => factoryModule.createToken(SyntaxKind.ThisKeyword),
-    createSuper: () => factoryModule.createToken(SyntaxKind.SuperKeyword),
+    updateSourceFile: (source: ast.SourceFile, statements: readonly ast.Statement[], end = source.endOfFileToken) =>
+        factoryModule.updateSourceFile(source, statements, end),
+    createNumericLiteral: (value: string | number, flags = ast.TokenFlags.None) =>
+        factoryModule.createNumericLiteral(String(value), flags),
+    createStringLiteral: (text: string, flags = ast.TokenFlags.None) => factoryModule.createStringLiteral(text, flags),
+    createNull: () => factoryModule.createKeywordExpression(SyntaxKind.NullKeyword),
+    createTrue: () => factoryModule.createKeywordExpression(SyntaxKind.TrueKeyword),
+    createFalse: () => factoryModule.createKeywordExpression(SyntaxKind.FalseKeyword),
+    createThis: () => factoryModule.createKeywordExpression(SyntaxKind.ThisKeyword),
+    createSuper: () => factoryModule.createKeywordExpression(SyntaxKind.SuperKeyword),
 };
 
-// Removed from the TypeScript 7 guard module, while the transformer still
-// needs the legacy aggregate predicate.
-export const isClassLike = (node: any): boolean =>
-    node?.kind === SyntaxKind.ClassDeclaration || node?.kind === SyntaxKind.ClassExpression;
 export const sys = {
     useCaseSensitiveFileNames: true,
     newLine: "\n",
@@ -131,12 +161,12 @@ export const ExitStatus = {
     InvalidCommandLine: 4,
 } as const;
 
-export function createSourceFile(fileName: string, sourceText: string, options: any = {}): any {
-    return api.createSourceFile(fileName, sourceText, {
-        languageVersion: options.languageVersion ?? AstScriptTarget.Latest,
-        impliedNodeFormat: options.impliedNodeFormat,
-        setExternalModuleIndicator: true,
-    }).sourceFile;
+export function createSourceFile(
+    fileName: string,
+    sourceText: string,
+    options?: Parameters<typeof api.createSourceFile>[2]
+): ast.SourceFile {
+    return api.createSourceFile(fileName, sourceText, options).sourceFile;
 }
 
 export function createProgram(rootNames: readonly string[], options: any = {}, host?: any): any {
@@ -213,7 +243,7 @@ export function createProgram(rootNames: readonly string[], options: any = {}, h
         if (existing) return existing;
 
         const proxy = new Proxy(value, {
-            get(target, property, receiver) {
+            get(target, property) {
                 const name = String(property);
                 const call = (method: string, ...args: any[]) => {
                     const fn = target[method];
@@ -577,25 +607,31 @@ export const getOriginalNode = (node: any) => {
 export const addSyntheticLeadingComment = () => undefined;
 export const getAllJSDocTags = (node: any) => node.jsDoc?.flatMap((doc: any) => doc.tags ?? []) ?? [];
 export const isBundle = () => false;
-const kindGuard = (name: string) => (node: any) => node?.kind === (SyntaxKind as any)[name];
-export const isMethodSignature = kindGuard("MethodSignature");
-export const isPropertySignature = kindGuard("PropertySignature");
-export const isPropertyDeclaration = kindGuard("PropertyDeclaration");
-export const isParameter = kindGuard("Parameter");
-export const isConstructSignatureDeclaration = kindGuard("ConstructSignature");
-export const isCallSignatureDeclaration = kindGuard("CallSignature");
-export const isConstructorDeclaration = kindGuard("Constructor");
-export const isIndexSignatureDeclaration = kindGuard("IndexSignature");
-export const isImportEqualsDeclaration = kindGuard("ImportEqualsDeclaration");
-export const isSourceFile = kindGuard("SourceFile");
-export const isModuleDeclaration = kindGuard("ModuleDeclaration");
-export const isAccessor = (node: any) => node?.kind === SyntaxKind.GetAccessor || node?.kind === SyntaxKind.SetAccessor;
-export const isGetAccessor = (node: any) => node?.kind === SyntaxKind.GetAccessor;
-export const isSetAccessor = (node: any) => node?.kind === SyntaxKind.SetAccessor;
-export const isClassDeclaration = kindGuard("ClassDeclaration");
-export const isClassExpression = kindGuard("ClassExpression");
-export const isInterfaceDeclaration = kindGuard("InterfaceDeclaration");
-export const isTypeParameterDeclaration = kindGuard("TypeParameter");
+// Parents can be absent on detached or synthetic nodes. Keep TS7's type
+// predicates when checking a potentially missing parent.
+function optionalGuard<T extends ast.Node>(guard: (node: ast.Node) => node is T) {
+    return (node: ast.Node | undefined): node is T => node != null && guard(node);
+}
+
+export const isClassLike = optionalGuard(guards.isClassLikeDeclaration);
+export const isMethodSignature = optionalGuard(guards.isMethodSignatureDeclaration);
+export const isPropertySignature = optionalGuard(guards.isPropertySignatureDeclaration);
+export const isPropertyDeclaration = optionalGuard(guards.isPropertyDeclaration);
+export const isParameter = optionalGuard(guards.isParameterDeclaration);
+export const isConstructSignatureDeclaration = optionalGuard(guards.isConstructSignatureDeclaration);
+export const isCallSignatureDeclaration = optionalGuard(guards.isCallSignatureDeclaration);
+export const isConstructorDeclaration = optionalGuard(guards.isConstructorDeclaration);
+export const isIndexSignatureDeclaration = optionalGuard(guards.isIndexSignatureDeclaration);
+export const isImportEqualsDeclaration = optionalGuard(guards.isImportEqualsDeclaration);
+export const isSourceFile = optionalGuard(guards.isSourceFile);
+export const isModuleDeclaration = optionalGuard(guards.isModuleDeclaration);
+export const isAccessor = optionalGuard(guards.isAccessorDeclaration);
+export const isGetAccessor = optionalGuard(guards.isGetAccessorDeclaration);
+export const isSetAccessor = optionalGuard(guards.isSetAccessorDeclaration);
+export const isClassDeclaration = optionalGuard(guards.isClassDeclaration);
+export const isClassExpression = optionalGuard(guards.isClassExpression);
+export const isInterfaceDeclaration = optionalGuard(guards.isInterfaceDeclaration);
+export const isTypeParameterDeclaration = optionalGuard(guards.isTypeParameterDeclaration);
 export const nodeNextJsonConfigResolver = () => ({ resolvedModule: undefined });
 
 export type System = typeof sys;

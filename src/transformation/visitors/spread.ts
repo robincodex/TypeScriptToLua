@@ -27,7 +27,7 @@ export function isOptimizedVarArgSpread(context: TransformationContext, symbol: 
     }
 
     // Scope must be a function scope associated with a real ts function
-    if (!ts.isFunctionLike(scope.node)) {
+    if (!ts.isFunctionLikeDeclaration(scope.node)) {
         return false;
     }
 

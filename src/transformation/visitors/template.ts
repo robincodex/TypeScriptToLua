@@ -8,7 +8,7 @@ import { transformArguments, transformContextualCallExpression } from "./call";
 import { transformOrderedExpressions } from "./expression-list";
 
 // TODO: Source positions
-function getRawLiteral(node: ts.LiteralLikeNode): string {
+function getRawLiteral(node: ts.TemplateLiteralToken): string {
     let text = node.getText();
     const isLast =
         node.kind === ts.SyntaxKind.NoSubstitutionTemplateLiteral || node.kind === ts.SyntaxKind.TemplateTail;

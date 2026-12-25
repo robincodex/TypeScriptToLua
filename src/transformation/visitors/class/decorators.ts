@@ -202,7 +202,7 @@ function createLegacyDecoratingExpression(
 
 function getParameterDecorators(
     context: TransformationContext,
-    node: ts.FunctionLikeDeclarationBase
+    node: ts.FunctionLikeDeclaration
 ): lua.CallExpression[] {
     return node.parameters
         .flatMap((parameter, index) =>

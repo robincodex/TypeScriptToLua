@@ -114,13 +114,7 @@ export function transformOptionalChainWithCapture(
         } else if (ts.isElementAccessExpression(link)) {
             tsRightExpression = ts.factory.createElementAccessExpression(tsRightExpression, link.argumentExpression);
         } else if (ts.isCallExpression(link)) {
-            tsRightExpression = ts.factory.createCallExpression(
-                tsRightExpression,
-                undefined,
-                undefined,
-                Array.from(link.arguments ?? []),
-                undefined
-            );
+            tsRightExpression = ts.factory.createCallExpression(tsRightExpression, undefined, link.arguments);
         } else {
             assertNever(link);
         }
