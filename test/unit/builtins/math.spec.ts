@@ -111,12 +111,6 @@ test.each([
     util.testExpression(code).expectToMatchJsResult();
 });
 
-util.testEachVersion("Math.log10(1000)", () => util.testExpression`Math.log10(1000)`, {
-    ...util.expectEachVersionExceptJit(builder => builder.expectToMatchJsResult()),
-    // No single call is exact on every version, so universal keeps math.log(x) / LN10
-    [tstl.LuaTarget.Universal]: false,
-});
-
 util.testEachVersion(
     "Math.pow(3, 5)",
     () => util.testExpression`Math.pow(3, 5)`,

@@ -2,10 +2,7 @@ import * as tstl from "../../src";
 import * as util from "../util";
 import { formatCode } from "../util";
 
-// TODO: Make some utils for testing other targets
 const expectUnpack: util.TapCallback = builder => expect(builder.getMainLuaCodeChunk()).toMatch(/[^.]unpack\(/);
-const expectTableUnpack: util.TapCallback = builder => expect(builder.getMainLuaCodeChunk()).toContain("table.unpack");
-const expectLualibUnpack: util.TapCallback = builder => expect(builder.getMainLuaCodeChunk()).toContain("__TS__Unpack");
 
 const arrayLiteralCases = [
     "1, 2, ...[3, 4, 5]",

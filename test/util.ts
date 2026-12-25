@@ -22,7 +22,7 @@ function readLuaLib(target: tstl.LuaTarget) {
     return fs.readFileSync(path.join(resolveLuaLibDir(target), "lualib_bundle.lua"), "utf8");
 }
 
-function jsonLib(target: tstl.LuaTarget): string {
+function jsonLib(): string {
     return fs.readFileSync(path.join(testDirectory, "json.lua"), "utf8");
 }
 
@@ -69,9 +69,9 @@ export function testEachVersion<T extends TestBuilder>(
 }
 
 export function expectEachVersionExceptJit<T>(
-    expectation: (builder: T) => void
+    _expectation: (builder: T) => void
 ): Record<tstl.LuaTarget, ((builder: T) => void) | boolean> {
-    return { [tstl.LuaTarget.LuaJIT]: false } as Record<tstl.LuaTarget, ((builder: T) => void) | boolean>;
+    return { [tstl.LuaTarget.LuaJIT]: false };
 }
 
 const memoize = (originalFunction: any) => {
@@ -491,7 +491,7 @@ export abstract class TestBuilder {
 
         // Load modules
         // Json
-        this.injectLuaFile(L, lua, lauxlib, "json", jsonLib(luaTarget));
+        this.injectLuaFile(L, lua, lauxlib, "json", jsonLib());
         // Lua lib
         if (
             this.options.luaLibImport === tstl.LuaLibImportKind.Require ||

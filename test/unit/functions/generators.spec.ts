@@ -196,10 +196,7 @@ util.testEachVersion(
         }
         return generator().next();
     `,
-    // Cannot execute LuaJIT with test runner
     {
-        ...util.expectEachVersionExceptJit(builder => builder.expectToMatchJsResult()),
-        [LuaTarget.LuaJIT]: builder => builder.expectToHaveDiagnostics([unsupportedForTarget.code]),
         [LuaTarget.LuaJIT]: builder => builder.expectToHaveDiagnostics([unsupportedForTarget.code]),
     }
 );

@@ -3,7 +3,16 @@
     "compilerOptions": {
         "rootDir": "..",
         "types": ["node", "jest"],
-        "baseUrl": "."
+        "module": "preserve",
+        "lib": ["es2021"],
+        "jsx": "preserve",
+        "paths": {
+            "mypackage": ["./transpile/module-resolution/paths-base-tsconfig/packages/mypackage/src"],
+            "mypackage/*": ["./transpile/module-resolution/paths-base-tsconfig/packages/mypackage/src/*"],
+            "myOtherPackage": ["./transpile/module-resolution/paths-simple/mypackage"],
+            "myOtherPackage/*": ["./transpile/module-resolution/paths-simple/mypackage/*"],
+            "alias": ["./transpile/module-resolution/paths-vs-project-file/other/alias"]
+        }
     },
     "include": [".", "../src"],
     "exclude": [
